@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.qitry.lanmo.FolderStore
+import com.qitry.lanmo.LanMoBlue
 import com.qitry.lanmo.LocalWriterFonts
 import com.qitry.lanmo.WriterPlatform
 import com.qitry.lanmo.WriterFonts
@@ -83,6 +84,7 @@ import ui.feice.mochi.basic.MochiCheckbox
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.theme.MochiColorScheme
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.theme.ThemeController
 
 /** 预览区里的数学公式。 */
 private data class MathItem(val tex: String, val display: Boolean)
@@ -608,7 +610,10 @@ internal fun RichMarkdown(
     onCopyCode: (String) -> Unit = {},
 ) {
     val fonts = LocalWriterFonts.current
-    val colors = MochiTheme.colorScheme
+    // Markdown 渲染固定使用蓝墨默认色板，只跟随明暗；iOS / Nothing 等主题模式不影响正文效果。
+    val themeIsDark = MochiTheme.colorScheme.isDark
+    val colors = remember(themeIsDark) { ThemeController(keyColor = LanMoBlue).colorScheme(themeIsDark) }
+    val fixedBodyStyle = remember(bodyStyle, colors) { bodyStyle.copy(color = colors.onSurface) }
     val baseSize = if (bodyStyle.fontSize.isSp) bodyStyle.fontSize.value else 17f
     val parsed = remember(text) {
         val extracted = runCatching { extractMath(text) }.getOrElse { ExtractedMarkdown(text, emptyList()) }
@@ -621,16 +626,16 @@ internal fun RichMarkdown(
     val root = parsed.first
     val extracted = parsed.second
     if (root == null) {
-        BasicText(text, style = bodyStyle, modifier = modifier.fillMaxWidth())
+        BasicText(text, style = fixedBodyStyle, modifier = modifier.fillMaxWidth())
         return
     }
     val definitions = remember(extracted.source) { linkDefinitions(root, extracted.source) }
-    val context = remember(extracted.source, bodyStyle, fonts, colors, folder, platform) {
+    val context = remember(extracted.source, fixedBodyStyle, fonts, colors, folder, platform) {
         RenderContext(
             source = extracted.source,
             math = extracted.math,
             definitions = definitions,
-            body = bodyStyle,
+            body = fixedBodyStyle,
             baseSize = baseSize,
             fonts = fonts,
             colors = colors,
@@ -960,7 +965,7 @@ private fun CodeBlockView(code: String, language: String?, ctx: RenderContext) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(colors.surfaceContainer),
+            .background(colors.surfaceContainerHigh),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp),

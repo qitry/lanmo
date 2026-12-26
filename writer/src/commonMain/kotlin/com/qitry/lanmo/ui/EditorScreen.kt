@@ -35,7 +35,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
@@ -396,7 +399,7 @@ internal fun EditorScreen(
                                             Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                         ) {
-                                            StatusPill(statusLabel)
+                                            SaveStatusPill(statusLabel, saving, saveFailed)
                                             QuickBar(
                                                 actions = settings.toolbarActions,
                                                 selectedIndex = lastActionIndex,
@@ -570,7 +573,7 @@ internal fun EditorScreen(
                             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        StatusPill(statusLabel)
+                        SaveStatusPill(statusLabel, saving, saveFailed)
                         if (settings.toolbarActions.isNotEmpty()) {
                             QuickBar(
                                 actions = settings.toolbarActions,
@@ -624,14 +627,14 @@ private fun QuickBar(
     val glass = MochiTheme.materials.bar
     val selectedBg = cs.secondaryContainer
     val selectedFg = cs.onSecondaryContainer
-    val borderColor = cs.outlineVariant.copy(alpha = 0.8f)
+    val borderColor = cs.outlineVariant.copy(alpha = 0.28f)
     val shape = MochiCapsule
     val cell = 30.dp
     val selected = selectedIndex.coerceIn(0, shown.lastIndex)
     val container = Modifier
-        .shadow(8.dp, shape, clip = false)
+        .shadow(4.dp, shape, clip = false)
         .clip(shape)
-        .border(1.dp, borderColor, shape)
+        .border(0.5.dp, borderColor, shape)
         .then(if (glass == null) Modifier.background(cs.surfaceContainerHigh) else Modifier)
     val content: @Composable () -> Unit = {
         Row(
@@ -676,6 +679,25 @@ private fun QuickBar(
     }
 }
 
+/**
+ * 保存状态只在保存中/失败时常驻；保存成功后短暂显示再自动消失，不长期遮挡正文。
+ */
+@Composable
+private fun SaveStatusPill(statusLabel: String, saving: Boolean, saveFailed: Boolean) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(saving, saveFailed) {
+        if (saving || saveFailed) {
+            visible = true
+        } else if (visible) {
+            delay(1200)
+            visible = false
+        }
+    }
+    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
+        StatusPill(statusLabel)
+    }
+}
+
 @Composable
 private fun StatusPill(statusLabel: String) {
     val colorScheme = MochiTheme.colorScheme
@@ -684,7 +706,7 @@ private fun StatusPill(statusLabel: String) {
             .padding(top = 4.dp)
             .clip(RoundedCornerShape(50))
             .background(colorScheme.surfaceContainerHigh)
-            .border(1.dp, colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(50))
+            .border(0.5.dp, colorScheme.outlineVariant.copy(alpha = 0.3f), RoundedCornerShape(50))
             .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),

@@ -106,19 +106,14 @@ internal fun AboutScreen(onBack: () -> Unit) {
             )
             AboutLinkRow("GitHub", value = "qitry", icon = "code") { openUrl("https://github.com/qitry") }
             AboutLinkRow("邮箱", value = "lyl518@outlook.com", icon = "mail") { openUrl("mailto:lyl518@outlook.com") }
-            AboutLinkRow(
-                title = "合作预约",
-                value = null,
-                subtitle = "muse-pl2d@muse.ai",
-                icon = "mail",
-            ) { openUrl("mailto:muse-pl2d@muse.ai") }
+            AboutLinkRow("合作预约", value = "muse-pl2d@muse.ai", icon = "mail") { openUrl("mailto:muse-pl2d@muse.ai") }
         }
 
         MochiListSection(
             header = "开放源代码",
             footer = "蓝墨基于 Apache-2.0 许可开源，完整第三方许可见仓库的 THIRD_PARTY_NOTICES.md。",
         ) {
-            AboutLinkRow("蓝墨源码", value = "qitry/lanmo", subtitle = "本项目 · Apache-2.0", icon = "code") {
+            AboutLinkRow("蓝墨源码", value = null, subtitle = "qitry/lanmo · Apache-2.0", icon = "code") {
                 openUrl("https://github.com/qitry/lanmo")
             }
             AboutSourceRow("Mochi Compose", "Apache-2.0 · 界面组件与主题")
