@@ -146,6 +146,14 @@ class LanMoScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "w393dp-h2400dp-xhdpi")
+    fun settingsTallLight() {
+        capture("settings-tall-light") {
+            rule.onNodeWithContentDescription("设置").performClick()
+        }
+    }
+
+    @Test
     fun settingsDark() {
         capture("settings-dark", dark = true) {
             rule.onNodeWithContentDescription("设置").performClick()

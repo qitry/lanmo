@@ -230,7 +230,7 @@ private fun parseFlowchart(code: String): FlowGraph? {
 private fun parseSequence(code: String): SequenceDiagram? {
     val participants = LinkedHashMap<String, String>()
     val messages = ArrayList<SequenceMessage>()
-    val messagePattern = Regex("^([A-Za-z0-9_\\-]+)\\s*(-+>>?|-+x|-+\\))\\s*([A-Za-z0-9_\\-]+)\\s*:\\s*(.*)$")
+    val messagePattern = Regex("^([A-Za-z0-9_]+)\\s*(-+>>?|-+x|-+\\))\\s*([A-Za-z0-9_]+)\\s*:\\s*(.*)$")
     for (raw in code.replace("\r\n", "\n").lines().drop(1)) {
         val line = raw.trim()
         if (line.isEmpty() || line.startsWith("%%") || line.startsWith("sequenceDiagram")) continue
