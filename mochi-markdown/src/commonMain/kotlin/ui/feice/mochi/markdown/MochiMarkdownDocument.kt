@@ -54,7 +54,7 @@ internal sealed interface MarkdownContent {
 
     data class Heading(val level: Int, val text: MarkdownInline) : MarkdownContent
 
-    data class Code(val text: String) : MarkdownContent
+    data class Code(val text: String, val language: String? = null) : MarkdownContent
 
     /** 第一行是表头，每一行的单元格数都与 [columns] 相同。 */
     data class Table(val columns: ImmutableList<MarkdownAlign>, val rows: ImmutableList<ImmutableList<MarkdownInline>>) : MarkdownContent

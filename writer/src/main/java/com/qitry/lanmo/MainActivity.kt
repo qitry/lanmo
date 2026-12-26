@@ -12,6 +12,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         mochiEnableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        initLanMoContext(applicationContext)
         setContent { LanMoApp() }
     }
 }

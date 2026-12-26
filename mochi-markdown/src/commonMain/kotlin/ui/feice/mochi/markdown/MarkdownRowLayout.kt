@@ -6,6 +6,8 @@ package ui.feice.mochi.markdown
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +20,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,8 +48,13 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.delay
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiCheckbox
+import ui.feice.mochi.basic.Text
 import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.theme.MochiTheme
 
 /** 一行：左侧的缩进层加正文。列表符号与正文第一行的基线对齐。 */
 @Composable
@@ -52,6 +64,7 @@ internal fun MarkdownRowLayout(
     allowAnyLink: Boolean,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onCopyCode: ((String) -> Unit)? = null,
 ) {
     val gap = style.blockSpacing * row.gap
     // 缩进跟随字号，大字号下编号仍放得下
@@ -101,7 +114,7 @@ internal fun MarkdownRowLayout(
                 headingLevel = content.level,
             )
 
-            is MarkdownContent.Code -> MarkdownCode(content.text, style, body)
+            is MarkdownContent.Code -> MarkdownCode(content.text, content.language, style, body, onCopyCode)
 
             is MarkdownContent.Table -> MarkdownTable(content, style, allowAnyLink, onOpen, body)
 
@@ -210,21 +223,77 @@ private fun DrawScope.drawHalfCap(color: Color, center: Offset, diameter: Float,
 }
 
 @Composable
-private fun MarkdownCode(code: String, style: MochiMarkdownStyle, modifier: Modifier = Modifier) {
+private fun MarkdownCode(
+    code: String,
+    language: String?,
+    style: MochiMarkdownStyle,
+    modifier: Modifier = Modifier,
+    onCopyCode: ((String) -> Unit)? = null,
+) {
     val scroll = rememberScrollState()
+    val showHeader = onCopyCode != null || style.codeHighlight
+    val highlighted = remember(code, language, style) { highlightMarkdownCode(code, language, style) }
     // 代码在从右到左的语言里也从左边开始读
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box(
+        Column(
             modifier
                 .fillMaxWidth()
                 .clip(style.codeShape)
-                .background(style.codeContainer)
-                .mochiScrollFadeMask(scroll, extent = FadeExtent, vertical = false)
-                .horizontalScroll(scroll)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .background(style.codeContainer),
         ) {
-            BasicText(text = code, style = style.code, softWrap = false)
+            if (showHeader) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(
+                        text = language?.takeIf { it.isNotBlank() } ?: "代码",
+                        style = style.code.copy(color = style.secondaryColor),
+                        modifier = Modifier.weight(1f),
+                        softWrap = false,
+                    )
+                    if (onCopyCode != null) {
+                        CopyCodeButton(code, style, onCopyCode)
+                    }
+                }
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .mochiScrollFadeMask(scroll, extent = FadeExtent, vertical = false)
+                    .horizontalScroll(scroll)
+                    .padding(start = 14.dp, end = 14.dp, top = if (showHeader) 2.dp else 12.dp, bottom = 12.dp),
+            ) {
+                BasicText(text = highlighted, style = style.code, softWrap = false)
+            }
         }
+    }
+}
+
+@Composable
+private fun CopyCodeButton(code: String, style: MochiMarkdownStyle, onCopyCode: (String) -> Unit) {
+    var copied by remember { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1400)
+            copied = false
+        }
+    }
+    val contentColor = if (copied) MochiTheme.colorScheme.primary else style.secondaryColor
+    MochiButton(
+        onClick = {
+            onCopyCode(code)
+            copied = true
+        },
+        style = MochiButtonStyle.Text,
+        minHeight = 32.dp,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+        Text(
+            text = if (copied) "已复制" else "复制",
+            style = MochiTheme.textStyles.footnote,
+            color = contentColor,
+        )
     }
 }
 

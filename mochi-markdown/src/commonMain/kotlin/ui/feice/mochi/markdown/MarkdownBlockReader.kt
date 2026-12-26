@@ -127,7 +127,7 @@ internal class MarkdownBlockReader(private val source: String) {
 
             node.type == MarkdownElementTypes.PARAGRAPH -> paragraph(inline.read(node.children))
 
-            node.type == MarkdownElementTypes.CODE_FENCE -> emit(MarkdownContent.Code(fencedCode(node)))
+            node.type == MarkdownElementTypes.CODE_FENCE -> emit(MarkdownContent.Code(fencedCode(node), fenceLanguage(node)))
 
             node.type == MarkdownElementTypes.CODE_BLOCK -> emit(MarkdownContent.Code(indentedCode(node)))
 
@@ -240,6 +240,16 @@ internal class MarkdownBlockReader(private val source: String) {
         val title = raw.trim('[', ']', '!', ' ').lowercase().replaceFirstChar { it.uppercaseChar() }
         val bold = MarkdownSpan(MarkdownSpanStyle.Bold, 0, title.length)
         paragraph(MarkdownInline(title, persistentListOf(bold)))
+    }
+
+    private fun fenceLanguage(node: ASTNode): String? {
+        val firstLine = slice(node).substringBefore('\n').trimStart()
+        val info = when {
+            firstLine.startsWith("```") -> firstLine.trimStart('`')
+            firstLine.startsWith("~~~") -> firstLine.trimStart('~')
+            else -> return null
+        }
+        return info.trim().substringBefore(' ').substringBefore('\t').lowercase().takeIf { it.isNotEmpty() }
     }
 
     private fun fencedCode(node: ASTNode): String {

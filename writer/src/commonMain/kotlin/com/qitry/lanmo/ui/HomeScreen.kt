@@ -3,8 +3,11 @@
 
 package com.qitry.lanmo.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.qitry.lanmo.Appearance
 import com.qitry.lanmo.Document
@@ -19,13 +23,22 @@ import com.qitry.lanmo.DocumentRepository
 import com.qitry.lanmo.EditorFont
 import com.qitry.lanmo.EditorFontSize
 import com.qitry.lanmo.LanMoVersion
+import com.qitry.lanmo.PaletteChoice
+import com.qitry.lanmo.SettingsState
+import com.qitry.lanmo.ThemeStyle
+import com.qitry.lanmo.TopBarEdge
+import com.qitry.lanmo.WriterSettings
 import com.qitry.lanmo.formatUpdatedTime
 import com.qitry.lanmo.markdownExcerpt
 import com.qitry.lanmo.nowMillis
+import com.qitry.lanmo.supportsFolderMode
 import com.qitry.lanmo.supportsWallpaperColors
+import com.qitry.lanmo.toPaletteStyle
+import kotlin.math.roundToInt
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.basic.MochiBarGroup
+import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
@@ -43,18 +56,25 @@ import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.MochiListSectionFooter
+import ui.feice.mochi.list.MochiListSliderRow
 import ui.feice.mochi.list.MochiListStatusChip
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.rows
 import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.navigation.MochiTabScaffold
+import ui.feice.mochi.picker.MochiSeedPalette
+import ui.feice.mochi.theme.MochiTheme
 
 @Composable
 internal fun HomeScreen(
     repository: DocumentRepository,
+    settingsState: SettingsState,
     toast: MochiToastState,
+    onPickFolder: () -> Unit,
     onOpen: (String) -> Unit,
+    onBackup: () -> Unit,
 ) {
     val tabs = remember {
         persistentListOf(
@@ -70,9 +90,9 @@ internal fun HomeScreen(
     }
     MochiTabScaffold(items = tabs) { index ->
         if (index == 0) {
-            LibraryTab(repository, toast, onOpen)
+            LibraryTab(repository, toast, onOpen, onBackup)
         } else {
-            SettingsTab(repository)
+            SettingsTab(repository, settingsState, onPickFolder, onBackup)
         }
     }
 }
@@ -82,8 +102,10 @@ private fun LibraryTab(
     repository: DocumentRepository,
     toast: MochiToastState,
     onOpen: (String) -> Unit,
+    onBackup: () -> Unit,
 ) {
     val documents = repository.documents
+    val fileMode = repository.isFileMode
     var query by rememberSaveable { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<Document?>(null) }
 
@@ -101,8 +123,12 @@ private fun LibraryTab(
 
     val createDocument = {
         val doc = repository.createDocument()
-        repository.persistDocuments()
-        onOpen(doc.id)
+        if (doc != null) {
+            repository.persistDocuments()
+            onOpen(doc.id)
+        } else {
+            toast.show("无法创建文稿")
+        }
     }
     val emptyAction: (@Composable () -> Unit)? = if (query.isBlank()) {
         {
@@ -116,13 +142,23 @@ private fun LibraryTab(
 
     MochiLazyLargeTitleScaffold(
         title = "文稿",
+        subtitle = repository.folderName?.let { "文件夹：$it" },
         actions = {
-            MochiBarIconButton(
-                onClick = createDocument,
-                navId = "lanmo.new",
-                contentKey = "plus",
-            ) {
-                MochiLucideIcon("plus", contentDescription = "新建文稿")
+            MochiBarGroup(navId = "library.actions") {
+                MochiBarGroupItem(
+                    onClick = onBackup,
+                    navId = "library.backup",
+                    contentKey = "archive",
+                ) {
+                    MochiLucideIcon("archive", contentDescription = "备份全部文稿")
+                }
+                MochiBarGroupItem(
+                    onClick = createDocument,
+                    navId = "library.new",
+                    contentKey = "plus",
+                ) {
+                    MochiLucideIcon("plus", contentDescription = "新建文稿")
+                }
             }
         },
         searchBar = {
@@ -136,8 +172,16 @@ private fun LibraryTab(
         if (filtered.isEmpty()) {
             item(key = "empty") {
                 MochiEmptyState(
-                    title = if (query.isBlank()) "还没有文稿" else "没有找到相关文稿",
-                    message = if (query.isBlank()) "新建一篇，开始写作。" else "换个关键词试试。",
+                    title = when {
+                        query.isNotBlank() -> "没有找到相关文稿"
+                        fileMode -> "这个文件夹里还没有文稿"
+                        else -> "还没有文稿"
+                    },
+                    message = when {
+                        query.isNotBlank() -> "换个关键词试试。"
+                        fileMode -> "新建一篇，会保存成 .md 文件放在这个文件夹里。"
+                        else -> "新建一篇，开始写作。"
+                    },
                     icon = { MochiLucideIcon(if (query.isBlank()) "feather" else "search", size = 40.dp) },
                     action = emptyAction,
                 )
@@ -147,11 +191,17 @@ private fun LibraryTab(
                 rows(filtered, key = { it.id }) { doc ->
                     DocumentRow(
                         document = doc,
+                        fileMode = fileMode,
                         onOpen = { onOpen(doc.id) },
                         onTogglePin = { repository.togglePinned(doc.id) },
                         onDuplicate = {
-                            repository.duplicate(doc.id)
-                            toast.show("已创建副本")
+                            val copy = repository.duplicate(doc.id)
+                            if (copy != null) {
+                                repository.persistDocuments()
+                                toast.show("已创建副本")
+                            } else {
+                                toast.show("无法创建副本")
+                            }
                         },
                         onDelete = { pendingDelete = doc },
                     )
@@ -168,14 +218,19 @@ private fun LibraryTab(
         visible = deleteTarget != null,
         onDismissRequest = { pendingDelete = null },
         title = "删除这篇文稿？",
-        message = deleteTarget?.let { "「${it.displayTitle}」删除后无法恢复。" },
+        message = deleteTarget?.let {
+            if (fileMode) "「${it.displayTitle}」会从文件夹里删除，无法恢复。" else "「${it.displayTitle}」删除后无法恢复。"
+        },
         actions = persistentListOf(
             MochiDialogAction("取消", MochiDialogActionRole.Cancel),
             MochiDialogAction("删除", MochiDialogActionRole.Destructive) {
                 deleteTarget?.let {
-                    repository.delete(it.id)
-                    repository.persistDocuments()
-                    toast.show("已删除文稿")
+                    if (repository.delete(it.id)) {
+                        repository.persistDocuments()
+                        toast.show("已删除文稿")
+                    } else {
+                        toast.show("删除失败")
+                    }
                 }
             },
         ),
@@ -185,32 +240,48 @@ private fun LibraryTab(
 @Composable
 private fun DocumentRow(
     document: Document,
+    fileMode: Boolean,
     onOpen: () -> Unit,
     onTogglePin: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val menuItems = remember(document.pinned) {
-        persistentListOf(
-            MochiItem(
-                label = if (document.pinned) "取消置顶" else "置顶",
-                icon = { tint -> MochiLucideIcon(if (document.pinned) "pin-off" else "pin", tint = tint, size = 18.dp) },
-            ),
-            MochiItem(
-                label = "创建副本",
-                icon = { tint -> MochiLucideIcon("copy", tint = tint, size = 18.dp) },
-            ),
-            MochiItem(
-                label = "删除",
-                destructive = true,
-                divider = true,
-                icon = { tint -> MochiLucideIcon("trash", tint = tint, size = 18.dp) },
-            ),
-        )
+    val menuItems = remember(fileMode, document.pinned) {
+        if (fileMode) {
+            persistentListOf(
+                MochiItem(
+                    label = "创建副本",
+                    icon = { tint -> MochiLucideIcon("copy", tint = tint, size = 18.dp) },
+                ),
+                MochiItem(
+                    label = "删除",
+                    destructive = true,
+                    divider = true,
+                    icon = { tint -> MochiLucideIcon("trash", tint = tint, size = 18.dp) },
+                ),
+            )
+        } else {
+            persistentListOf(
+                MochiItem(
+                    label = if (document.pinned) "取消置顶" else "置顶",
+                    icon = { tint -> MochiLucideIcon(if (document.pinned) "pin-off" else "pin", tint = tint, size = 18.dp) },
+                ),
+                MochiItem(
+                    label = "创建副本",
+                    icon = { tint -> MochiLucideIcon("copy", tint = tint, size = 18.dp) },
+                ),
+                MochiItem(
+                    label = "删除",
+                    destructive = true,
+                    divider = true,
+                    icon = { tint -> MochiLucideIcon("trash", tint = tint, size = 18.dp) },
+                ),
+            )
+        }
     }
     val excerpt = remember(document.body) { markdownExcerpt(document.body) }
-    val statusSlot: (@Composable () -> Unit)? = if (document.pinned) {
+    val statusSlot: (@Composable () -> Unit)? = if (!fileMode && document.pinned) {
         {
             MochiListStatusChip(
                 text = "置顶",
@@ -223,7 +294,7 @@ private fun DocumentRow(
     MochiListRow(
         title = document.displayTitle,
         subtitle = excerpt.ifEmpty { "还没有内容" },
-        value = formatUpdatedTime(document.updatedAt, nowMillis()),
+        value = if (document.updatedAt > 0L) formatUpdatedTime(document.updatedAt, nowMillis()) else null,
         status = statusSlot,
         onClick = onOpen,
         trailing = {
@@ -232,10 +303,14 @@ private fun DocumentRow(
                 onExpandedChange = { menuOpen = it },
                 items = menuItems,
                 onItemClick = { index ->
-                    when (index) {
-                        0 -> onTogglePin()
-                        1 -> onDuplicate()
-                        else -> onDelete()
+                    if (fileMode) {
+                        if (index == 0) onDuplicate() else onDelete()
+                    } else {
+                        when (index) {
+                            0 -> onTogglePin()
+                            1 -> onDuplicate()
+                            else -> onDelete()
+                        }
                     }
                 },
                 size = 36.dp,
@@ -247,58 +322,210 @@ private fun DocumentRow(
 }
 
 @Composable
-private fun SettingsTab(repository: DocumentRepository) {
-    val settings = repository.settings
-    val appearanceOptions = remember { persistentListOf("跟随系统", "浅色", "深色") }
+private fun SettingsTab(
+    repository: DocumentRepository,
+    settingsState: SettingsState,
+    onPickFolder: () -> Unit,
+    onBackup: () -> Unit,
+) {
+    val settings = settingsState.value
+    val update: ((WriterSettings) -> WriterSettings) -> Unit = { transform -> settingsState.update(transform) }
+    var glassDialog by remember { mutableStateOf(false) }
+
+    val colorModeOptions = remember(supportsWallpaperColors) {
+        if (supportsWallpaperColors) persistentListOf("跟随系统", "浅色", "深色", "系统取色") else persistentListOf("跟随系统", "浅色", "深色")
+    }
     val fontSizeOptions = remember { EditorFontSize.entries.map { it.label }.toImmutableList() }
     val fontOptions = remember { EditorFont.entries.map { it.label }.toImmutableList() }
+    val paletteOptions = remember { PaletteChoice.entries.map { it.label }.toImmutableList() }
+    val topBarOptions = remember { TopBarEdge.entries.map { it.label }.toImmutableList() }
+    val glassOptions = remember { persistentListOf("折射", "毛玻璃") }
+    val styleOptions = remember { persistentListOf("Mochi", "iOS") }
 
     MochiCompactTitleScaffold(title = "设置") {
-        MochiListSection(header = "外观") {
-            MochiListPickerRow(
-                title = "颜色模式",
-                options = appearanceOptions,
-                selectedIndex = settings.appearance.ordinal,
-                onSelect = { index ->
-                    repository.updateSettings { it.copy(appearance = Appearance.entries[index]) }
-                },
-            )
-            if (supportsWallpaperColors) {
+        MochiListSection(
+            header = "文稿",
+            footer = if (repository.isFileMode) "文稿以 .md 文件保存在这个文件夹里。" else "网页版的文稿保存在浏览器本地存储里。",
+        ) {
+            if (repository.isFileMode) {
                 MochiListRow(
-                    title = "壁纸取色",
-                    subtitle = "主题色跟随系统壁纸变化",
+                    title = "文稿文件夹",
+                    value = repository.folderName,
+                    chevron = true,
+                    onClick = onPickFolder,
+                )
+            }
+            MochiListRow(
+                title = "备份全部文稿",
+                subtitle = if (repository.isFileMode) "打包成 zip 存到当前文件夹" else "下载包含全部文稿的 zip",
+                onClick = onBackup,
+            )
+        }
+
+        MochiListSection(header = "主题") {
+            MochiListPickerRow(
+                title = "主题风格",
+                options = styleOptions,
+                selectedIndex = settings.themeStyle.ordinal,
+                onSelect = { index -> update { it.copy(themeStyle = ThemeStyle.entries[index]) } },
+            )
+            if (settings.themeStyle == ThemeStyle.Mochi) {
+                MochiListRow(
+                    title = "Nothing 配色",
+                    subtitle = "使用 Nothing 风格的黑白红配色",
                     trailing = {
                         MochiSwitch(
-                            checked = settings.monet,
-                            onCheckedChange = { checked ->
-                                repository.updateSettings { it.copy(monet = checked) }
-                            },
+                            checked = settings.nothingPalette,
+                            onCheckedChange = { checked -> update { it.copy(nothingPalette = checked) } },
                         )
                     },
                 )
             }
+            MochiListRow(
+                title = "衬线体标题",
+                subtitle = "标题使用衬线字体",
+                trailing = {
+                    MochiSwitch(
+                        checked = settings.serifTitles,
+                        onCheckedChange = { checked -> update { it.copy(serifTitles = checked) } },
+                    )
+                },
+            )
         }
+
+        val colorModeIndex = if (settings.monet && supportsWallpaperColors) 3 else settings.appearance.ordinal
+        MochiListSection(header = "配色") {
+            MochiListPickerRow(
+                title = "颜色模式",
+                options = colorModeOptions,
+                selectedIndex = colorModeIndex,
+                onSelect = { index ->
+                    if (index == 3) {
+                        update { it.copy(monet = true) }
+                    } else {
+                        update { it.copy(monet = false, appearance = Appearance.entries[index]) }
+                    }
+                },
+            )
+            if (settings.themeStyle == ThemeStyle.Mochi && !settings.nothingPalette) {
+                MochiListPickerRow(
+                    title = "取色算法",
+                    options = paletteOptions,
+                    selectedIndex = settings.palette.ordinal,
+                    onSelect = { index -> update { it.copy(palette = PaletteChoice.entries[index]) } },
+                )
+                MochiListSliderRow(
+                    value = settings.contrastLevel,
+                    onValueChange = { value -> update { it.copy(contrastLevel = value) } },
+                    title = "对比度",
+                    valueText = "${(settings.contrastLevel * 100).roundToInt()}",
+                    valueRange = -1f..1f,
+                    supportingText = "0 为标准对比度，负值更柔和，正值更清晰。",
+                )
+            }
+            MochiListRow(
+                title = "纯黑背景",
+                subtitle = "深色模式下将页面背景设为纯黑",
+                trailing = {
+                    MochiSwitch(
+                        checked = settings.pureBlackDark,
+                        onCheckedChange = { checked -> update { it.copy(pureBlackDark = checked) } },
+                    )
+                },
+            )
+        }
+
+        if (settings.themeStyle == ThemeStyle.Mochi && !settings.nothingPalette) {
+            MochiListSection(
+                header = "主题色",
+                footer = if (supportsWallpaperColors) {
+                    "选择色块后，「系统取色」换成同样明暗的静态配色。"
+                } else {
+                    "选择主题的种子色，配色由取色算法生成。"
+                },
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    MochiSeedPalette(
+                        selected = if (settings.monet && supportsWallpaperColors) null else settings.keyColor,
+                        onSelect = { color ->
+                            update { it.copy(keyColorArgb = color.toArgb(), monet = false) }
+                        },
+                        style = settings.palette.toPaletteStyle(),
+                    )
+                }
+            }
+        }
+
+        MochiListSection(header = "材质") {
+            MochiListRow(
+                title = "液态玻璃",
+                subtitle = "栏、菜单和面板使用实时折射与模糊",
+                trailing = {
+                    MochiSwitch(
+                        checked = settings.glass,
+                        onCheckedChange = { checked ->
+                            if (checked) glassDialog = true else update { it.copy(glass = false) }
+                        },
+                    )
+                },
+            )
+            if (settings.glass) {
+                MochiListPickerRow(
+                    title = "玻璃光学",
+                    options = glassOptions,
+                    selectedIndex = if (settings.frostedGlass) 1 else 0,
+                    onSelect = { index -> update { it.copy(frostedGlass = index == 1) } },
+                )
+            }
+            MochiListPickerRow(
+                title = "顶栏样式",
+                options = topBarOptions,
+                selectedIndex = settings.topBarEdge.ordinal,
+                onSelect = { index -> update { it.copy(topBarEdge = TopBarEdge.entries[index]) } },
+            )
+        }
+
         MochiListSection(header = "写作") {
             MochiListPickerRow(
                 title = "正文字号",
                 options = fontSizeOptions,
                 selectedIndex = settings.fontSize.ordinal,
-                onSelect = { index ->
-                    repository.updateSettings { it.copy(fontSize = EditorFontSize.entries[index]) }
-                },
+                onSelect = { index -> update { it.copy(fontSize = EditorFontSize.entries[index]) } },
             )
             MochiListPickerRow(
                 title = "编辑器字体",
                 options = fontOptions,
                 selectedIndex = settings.editorFont.ordinal,
-                onSelect = { index ->
-                    repository.updateSettings { it.copy(editorFont = EditorFont.entries[index]) }
-                },
+                onSelect = { index -> update { it.copy(editorFont = EditorFont.entries[index]) } },
             )
         }
+
         MochiListSection(header = "关于", footer = "界面组件来自 Mochi Compose，遵循 Apache 2.0 许可。") {
             MochiListRow(title = "版本", value = LanMoVersion)
             MochiListRow(title = "文稿数量", value = "${repository.documents.size} 篇")
+            MochiListRow(
+                title = "重新打开引导",
+                chevron = true,
+                onClick = { update { it.copy(onboarded = false) } },
+            )
+        }
+
+        if (!supportsFolderMode) {
+            MochiListSectionFooter("网页版的主题设置仅在本次打开期间生效，刷新后恢复默认的蓝白配色。")
         }
     }
+
+    MochiDialog(
+        visible = glassDialog,
+        onDismissRequest = { glassDialog = false },
+        title = "启用液态玻璃？",
+        message = "开启后每一帧会执行实时折射与模糊渲染，耗电量更高。",
+        icon = { MochiLucideIcon("triangle-exclamation-point", tint = MochiTheme.colorScheme.error, size = 44.dp) },
+        actions = persistentListOf(
+            MochiDialogAction("取消", MochiDialogActionRole.Cancel),
+            MochiDialogAction("启用", MochiDialogActionRole.Primary) {
+                update { it.copy(glass = true) }
+            },
+        ),
+    )
 }

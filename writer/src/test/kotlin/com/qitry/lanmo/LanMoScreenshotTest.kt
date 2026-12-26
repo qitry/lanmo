@@ -5,6 +5,7 @@ package com.qitry.lanmo
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -18,7 +19,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * 蓝墨主要页面的截图。CI 跑 :writer:recordRoborazziDebug 生成 PNG，
- * 用来核对蓝白配色、编辑器和预览的排版，也顺带覆盖页面打开与按钮点击。
+ * 用来核对配色、导航、主题设置、文件夹模式和代码高亮的排版，也顺带覆盖页面打开与按钮点击。
+ * 客户端截图走文件夹模式，网页端截图走本地存储模式。
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -34,21 +36,26 @@ class LanMoScreenshotTest {
     private fun capture(
         name: String,
         dark: Boolean = false,
+        web: Boolean = false,
+        folderMode: Boolean = !web,
+        openFolder: Boolean = true,
+        fixture: SeededFixture = if (web) localFixture(dark) else folderFixture(dark),
         route: (SeededFixture) -> String = { HomeRoute },
         interact: (SeededFixture) -> Unit = {},
     ) {
-        val fixture = seededFixture(dark)
         rule.setContent {
             LanMoApp(
                 store = fixture.store,
                 platform = FakePlatform,
                 startRoute = route(fixture),
+                folderMode = folderMode,
+                initialFolder = if (folderMode && openFolder) fixture.folder else null,
             )
         }
         rule.waitForIdle()
         interact(fixture)
         rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(1200)
+        rule.mainClock.advanceTimeBy(1500)
         rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png", Options)
     }
 
@@ -60,6 +67,63 @@ class LanMoScreenshotTest {
     @Test
     fun libraryDark() {
         capture("library-dark", dark = true)
+    }
+
+    @Test
+    @Config(qualifiers = "w1180dp-h800dp-mdpi")
+    fun libraryWideLight() {
+        capture("library-wide-light")
+    }
+
+    @Test
+    fun webLibraryLight() {
+        capture("web-library-light", web = true)
+    }
+
+    @Test
+    fun onboardingWelcomeLight() {
+        capture("onboarding-welcome-light", fixture = folderFixture(onboarded = false))
+    }
+
+    @Test
+    fun onboardingFolderLight() {
+        capture("onboarding-folder-light", fixture = folderFixture(onboarded = false)) {
+            rule.onNodeWithText("继续").performClick()
+        }
+    }
+
+    @Test
+    fun onboardingAppearanceLight() {
+        capture("onboarding-appearance-light", fixture = folderFixture(onboarded = false)) {
+            rule.onNodeWithText("继续").performClick()
+            rule.waitForIdle()
+            rule.onNodeWithText("继续").performClick()
+        }
+    }
+
+    @Test
+    fun onboardingReadyLight() {
+        capture("onboarding-ready-light", fixture = folderFixture(onboarded = false)) {
+            rule.onNodeWithText("继续").performClick()
+            rule.waitForIdle()
+            rule.onNodeWithText("继续").performClick()
+            rule.waitForIdle()
+            rule.onNodeWithText("继续").performClick()
+        }
+    }
+
+    @Test
+    fun webOnboardingWelcomeLight() {
+        capture(
+            "web-onboarding-welcome-light",
+            web = true,
+            fixture = localFixture(onboarded = false),
+        )
+    }
+
+    @Test
+    fun folderGateLight() {
+        capture("folder-gate-light", openFolder = false)
     }
 
     @Test
@@ -88,7 +152,7 @@ class LanMoScreenshotTest {
 
     @Test
     fun editorPreviewLight() {
-        capture("editor-preview-light", route = { "${EditorRoutePrefix}${it.welcomeId}" }) {
+        capture("editor-preview-light", route = { "${EditorRoutePrefix}${it.codeId}" }) {
             rule.onNodeWithContentDescription("预览").performClick()
         }
     }
@@ -96,18 +160,12 @@ class LanMoScreenshotTest {
     @Test
     @Config(qualifiers = "w1180dp-h800dp-mdpi")
     fun editorSplitLight() {
-        capture("editor-split-light", route = { "${EditorRoutePrefix}${it.welcomeId}" })
+        capture("editor-split-light", route = { "${EditorRoutePrefix}${it.codeId}" })
     }
 
     @Test
     @Config(qualifiers = "w1180dp-h800dp-mdpi")
     fun editorSplitDark() {
         capture("editor-split-dark", dark = true, route = { "${EditorRoutePrefix}${it.pinnedId}" })
-    }
-
-    @Test
-    @Config(qualifiers = "w1180dp-h800dp-mdpi")
-    fun libraryWideLight() {
-        capture("library-wide-light")
     }
 }

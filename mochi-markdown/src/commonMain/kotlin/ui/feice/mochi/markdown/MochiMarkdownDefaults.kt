@@ -31,6 +31,12 @@ import ui.feice.mochi.theme.MochiTheme
  * @property dividerColor 分隔线、表格横线和引用竖线的颜色。
  * @property codeShape 代码块的形状。
  * @property blockSpacing 段落之间的距离。标题前后和列表各项的距离按比例推算。
+ * @property codeHighlight 代码块是否按语言做语法着色。默认关闭。
+ * @property codeKeyword 代码关键字颜色。
+ * @property codeString 代码字符串颜色。
+ * @property codeComment 代码注释颜色。
+ * @property codeNumber 代码数字颜色。
+ * @property codeFunction 函数名和调用的颜色。
  */
 @Immutable
 public data class MochiMarkdownStyle(
@@ -46,6 +52,12 @@ public data class MochiMarkdownStyle(
     val dividerColor: Color,
     val codeShape: Shape,
     val blockSpacing: Dp,
+    val codeHighlight: Boolean = false,
+    val codeKeyword: Color = Color.Unspecified,
+    val codeString: Color = Color.Unspecified,
+    val codeComment: Color = Color.Unspecified,
+    val codeNumber: Color = Color.Unspecified,
+    val codeFunction: Color = Color.Unspecified,
 )
 
 /** [MochiMarkdown] 的默认样式。 */
@@ -68,6 +80,12 @@ public object MochiMarkdownDefaults {
         dividerColor: Color = MochiTheme.colorScheme.outlineVariant,
         codeShape: Shape = MochiTheme.shapes.medium,
         blockSpacing: Dp = BlockSpacing,
+        codeHighlight: Boolean = false,
+        codeKeyword: Color = MochiTheme.colorScheme.primary,
+        codeString: Color = MochiTheme.colorScheme.tertiary,
+        codeComment: Color = MochiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+        codeNumber: Color = MochiTheme.colorScheme.secondary,
+        codeFunction: Color = MochiTheme.colorScheme.primary,
     ): MochiMarkdownStyle {
         val style = MochiMarkdownStyle(
             text = text,
@@ -82,6 +100,12 @@ public object MochiMarkdownDefaults {
             dividerColor = dividerColor,
             codeShape = codeShape,
             blockSpacing = blockSpacing,
+            codeHighlight = codeHighlight,
+            codeKeyword = codeKeyword,
+            codeString = codeString,
+            codeComment = codeComment,
+            codeNumber = codeNumber,
+            codeFunction = codeFunction,
         )
         return remember(style) { style }
     }

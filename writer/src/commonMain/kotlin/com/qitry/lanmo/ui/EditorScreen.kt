@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -50,6 +52,8 @@ import com.qitry.lanmo.EditorFont
 import com.qitry.lanmo.EditorHistory
 import com.qitry.lanmo.ExportResult
 import com.qitry.lanmo.MarkdownAction
+import com.qitry.lanmo.RenameResult
+import com.qitry.lanmo.SettingsState
 import com.qitry.lanmo.WriterPlatform
 import com.qitry.lanmo.WriterSettings
 import com.qitry.lanmo.applyMarkdownAction
@@ -62,6 +66,7 @@ import com.qitry.lanmo.writerSans
 import com.qitry.lanmo.writerSerif
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupDropdownItem
@@ -92,6 +97,7 @@ import ui.feice.mochi.theme.MochiTheme
 internal fun EditorScreen(
     documentId: String,
     repository: DocumentRepository,
+    settingsState: SettingsState,
     platform: WriterPlatform,
     toast: MochiToastState,
     onBack: () -> Unit,
@@ -103,8 +109,11 @@ internal fun EditorScreen(
     }
 
     // 编辑状态留在页面顶层：切到预览再回来，光标、选区和撤销历史都不丢。
+    var currentId by remember(documentId) { mutableStateOf(document.id) }
     var titleValue by remember(documentId) { mutableStateOf(TextFieldValue(document.title)) }
     var bodyValue by remember(documentId) { mutableStateOf(TextFieldValue(document.body)) }
+    var savedBody by remember(documentId) { mutableStateOf(document.body) }
+    var saveFailed by remember(documentId) { mutableStateOf(false) }
     val history = remember(documentId) { EditorHistory() }
     var canUndo by remember(documentId) { mutableStateOf(false) }
     var canRedo by remember(documentId) { mutableStateOf(false) }
@@ -112,7 +121,8 @@ internal fun EditorScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    val settings = repository.settings
+    val settings = settingsState.value
+    val fileMode = repository.isFileMode
     val colorScheme = MochiTheme.colorScheme
     val groupedBackground = MochiDefaults.groupedBackground()
     val paperColor = MochiDefaults.groupedContainer()
@@ -124,33 +134,93 @@ internal fun EditorScreen(
     fun commitTitle(next: TextFieldValue) {
         if (next == titleValue) return
         titleValue = next
-        repository.updateContent(documentId, next.text, bodyValue.text)
+        if (!fileMode) {
+            val ok = repository.updateContent(currentId, next.text, bodyValue.text)
+            saveFailed = !ok
+            if (ok) savedBody = bodyValue.text
+        }
     }
     fun commitBody(next: TextFieldValue, coalesceMillis: Long) {
         if (next == bodyValue) return
         history.record(bodyValue, next, nowMillis(), coalesceMillis)
         syncHistoryFlags()
         bodyValue = next
-        repository.updateContent(documentId, titleValue.text, next.text)
+        if (!fileMode) {
+            val ok = repository.updateContent(currentId, titleValue.text, next.text)
+            saveFailed = !ok
+            if (ok) savedBody = next.text
+        }
+    }
+    fun applyRestored(restored: TextFieldValue) {
+        syncHistoryFlags()
+        bodyValue = restored
+        if (!fileMode) {
+            val ok = repository.updateContent(currentId, titleValue.text, restored.text)
+            saveFailed = !ok
+            if (ok) savedBody = restored.text
+        }
     }
     fun undo() {
-        val restored = history.undo(bodyValue) ?: return
-        syncHistoryFlags()
-        bodyValue = restored
-        repository.updateContent(documentId, titleValue.text, restored.text)
+        applyRestored(history.undo(bodyValue) ?: return)
     }
     fun redo() {
-        val restored = history.redo(bodyValue) ?: return
-        syncHistoryFlags()
-        bodyValue = restored
-        repository.updateContent(documentId, titleValue.text, restored.text)
+        applyRestored(history.redo(bodyValue) ?: return)
     }
     fun format(action: MarkdownAction) {
         commitBody(applyMarkdownAction(bodyValue, action), coalesceMillis = 0)
     }
 
+    // 文件模式：正文停手 350ms 后写入文件。
+    LaunchedEffect(bodyValue.text, currentId, fileMode) {
+        if (!fileMode || bodyValue.text == savedBody) return@LaunchedEffect
+        delay(350)
+        val ok = repository.updateContent(currentId, titleValue.text, bodyValue.text)
+        saveFailed = !ok
+        if (ok) savedBody = bodyValue.text
+    }
+
+    // 文件模式：标题停手 650ms 后把文件改名；重名或失败时恢复原标题。
+    LaunchedEffect(titleValue.text, currentId, fileMode) {
+        if (!fileMode) return@LaunchedEffect
+        val currentDoc = repository.document(currentId) ?: return@LaunchedEffect
+        val wanted = titleValue.text.trim().ifEmpty { "未命名文稿" }
+        if (wanted == currentDoc.title) return@LaunchedEffect
+        delay(650)
+        if (bodyValue.text != savedBody) {
+            val saved = repository.updateContent(currentId, titleValue.text, bodyValue.text)
+            if (saved) savedBody = bodyValue.text else saveFailed = true
+        }
+        when (val result = repository.renameDocument(currentId, titleValue.text)) {
+            is RenameResult.Ok -> {
+                currentId = result.id
+                if (result.title != titleValue.text) {
+                    titleValue = TextFieldValue(result.title, TextRange(result.title.length))
+                }
+            }
+            is RenameResult.Conflict -> {
+                toast.show("已有同名文稿「${result.title}」")
+                val oldTitle = repository.document(currentId)?.title.orEmpty()
+                titleValue = TextFieldValue(oldTitle, TextRange(oldTitle.length))
+            }
+            RenameResult.Failed -> {
+                toast.show("重命名失败")
+                val oldTitle = repository.document(currentId)?.title.orEmpty()
+                titleValue = TextFieldValue(oldTitle, TextRange(oldTitle.length))
+            }
+        }
+    }
+
+    val latestId by rememberUpdatedState(currentId)
+    val latestTitle by rememberUpdatedState(titleValue.text)
+    val latestBody by rememberUpdatedState(bodyValue.text)
+    val latestSaved by rememberUpdatedState(savedBody)
     DisposableEffect(documentId) {
-        onDispose { repository.persistAll() }
+        onDispose {
+            if (fileMode && latestBody != latestSaved) {
+                repository.updateContent(latestId, latestTitle, latestBody)
+            }
+            repository.persistAll()
+        }
     }
 
     val menuItems = remember {
@@ -213,6 +283,16 @@ internal fun EditorScreen(
     }
     val titleStyle = remember(baseTitleStyle, colorScheme.onSurface) {
         baseTitleStyle.copy(color = colorScheme.onSurface)
+    }
+
+    val currentDocument = repository.document(currentId)
+    val titlePending = fileMode && currentDocument != null &&
+        titleValue.text.trim().ifEmpty { "未命名文稿" } != currentDocument.title
+    val saving = bodyValue.text != savedBody || titlePending
+    val statusLabel = when {
+        saveFailed -> "保存失败"
+        saving -> "保存中…"
+        else -> "已保存"
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(groupedBackground)) {
@@ -283,6 +363,7 @@ internal fun EditorScreen(
                             onUndo = ::undo,
                             onRedo = ::redo,
                             onFormat = ::format,
+                            statusLabel = statusLabel,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -291,6 +372,8 @@ internal fun EditorScreen(
                             title = titleValue.text,
                             body = bodyValue.text,
                             settings = settings,
+                            platform = platform,
+                            toast = toast,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -307,6 +390,8 @@ internal fun EditorScreen(
                             title = titleValue.text,
                             body = bodyValue.text,
                             settings = settings,
+                            platform = platform,
+                            toast = toast,
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else {
@@ -322,6 +407,7 @@ internal fun EditorScreen(
                             onUndo = ::undo,
                             onRedo = ::redo,
                             onFormat = ::format,
+                            statusLabel = statusLabel,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -333,14 +419,21 @@ internal fun EditorScreen(
             visible = confirmDelete,
             onDismissRequest = { confirmDelete = false },
             title = "删除这篇文稿？",
-            message = "「${titleValue.text.trim().ifEmpty { "无标题" }}」删除后无法恢复。",
+            message = if (fileMode) {
+                "「${titleValue.text.trim().ifEmpty { "无标题" }}」会从文件夹里删除，无法恢复。"
+            } else {
+                "「${titleValue.text.trim().ifEmpty { "无标题" }}」删除后无法恢复。"
+            },
             actions = persistentListOf(
                 MochiDialogAction("取消", MochiDialogActionRole.Cancel),
                 MochiDialogAction("删除", MochiDialogActionRole.Destructive) {
-                    repository.delete(documentId)
-                    repository.persistAll()
-                    toast.show("已删除文稿")
-                    onBack()
+                    if (repository.delete(currentId)) {
+                        repository.persistAll()
+                        toast.show("已删除文稿")
+                        onBack()
+                    } else {
+                        toast.show("删除失败")
+                    }
                 },
             ),
         )
@@ -367,6 +460,7 @@ private fun EditorPane(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onFormat: (MarkdownAction) -> Unit,
+    statusLabel: String,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MochiTheme.colorScheme
@@ -414,7 +508,7 @@ private fun EditorPane(
                 },
             )
         }
-        EditorStatusRow(text = bodyValue.text)
+        EditorStatusRow(text = bodyValue.text, statusLabel = statusLabel)
         EditorToolbar(
             canUndo = canUndo,
             canRedo = canRedo,
@@ -426,7 +520,7 @@ private fun EditorPane(
 }
 
 @Composable
-private fun EditorStatusRow(text: String) {
+private fun EditorStatusRow(text: String, statusLabel: String) {
     val colorScheme = MochiTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
@@ -444,7 +538,7 @@ private fun EditorStatusRow(text: String) {
         ) {
             MochiLucideIcon("circle-check", size = 14.dp, tint = colorScheme.onSurfaceVariant)
             Text(
-                text = "已保存",
+                text = statusLabel,
                 style = MochiTheme.textStyles.footnote,
                 color = colorScheme.onSurfaceVariant,
             )
@@ -523,6 +617,8 @@ private fun PreviewPane(
     title: String,
     body: String,
     settings: WriterSettings,
+    platform: WriterPlatform,
+    toast: MochiToastState,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MochiTheme.colorScheme
@@ -533,7 +629,7 @@ private fun PreviewPane(
         value = immediate ?: withContext(Dispatchers.Default) { parseMochiMarkdown(body) }
     }
 
-    val baseStyle = MochiMarkdownDefaults.style()
+    val baseStyle = MochiMarkdownDefaults.style(codeHighlight = true)
     val fontFamily = remember(settings.editorFont) {
         when (settings.editorFont) {
             EditorFont.Sans -> writerSans
@@ -575,7 +671,14 @@ private fun PreviewPane(
             }
             val parsed = document
             if (parsed != null && !parsed.isEmpty) {
-                mochiMarkdown(parsed, style = previewStyle)
+                mochiMarkdown(
+                    document = parsed,
+                    style = previewStyle,
+                    onCopyCode = { code ->
+                        val copied = platform.copyText(code)
+                        toast.show(if (copied) "已复制代码" else "复制失败")
+                    },
+                )
             } else if (body.isNotBlank()) {
                 item(key = "parsing") {
                     Text(

@@ -14,6 +14,8 @@ import ui.feice.mochi.platform.readBundledResource
 
 internal val supportsWallpaperColors: Boolean = false
 
+internal val supportsFolderMode: Boolean = false
+
 private fun variableFamily(name: String, vararg weights: Int): FontFamily = FontFamily(
     weights.map { weight ->
         Font(
@@ -43,7 +45,7 @@ private fun wallClock(): Double = js("Date.now()")
 internal fun nowMillis(): Long = wallClock().toLong()
 
 private fun datePart(time: Double, index: Int): Double = js(
-    "(() => { const d = new Date(time); return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()][index]; })()",
+    "(() => { const d = new Date(time); return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()][index]; })()",
 )
 
 private fun dateField(millis: Long, index: Int): Int = datePart(millis.toDouble(), index).toInt()
@@ -69,6 +71,17 @@ internal fun formatUpdatedTime(millis: Long, now: Long): String {
     }
 }
 
+internal fun timestampForFileName(millis: Long): String {
+    fun Int.twoDigits(): String = toString().padStart(2, '0')
+    val year = dateField(millis, 0)
+    val month = dateField(millis, 1).twoDigits()
+    val day = dateField(millis, 2).twoDigits()
+    val hour = dateField(millis, 3).twoDigits()
+    val minute = dateField(millis, 4).twoDigits()
+    val second = dateField(millis, 5).twoDigits()
+    return "$year$month$day-$hour$minute$second"
+}
+
 private fun clipboardWrite(text: String): Boolean =
     js("navigator.clipboard ? (navigator.clipboard.writeText(text).catch(() => {}), true) : false")
 
@@ -92,6 +105,11 @@ private fun downloadMarkdown(fileName: String, content: String): Boolean = js(
 )
 
 @Composable
+internal fun rememberFolderPicker(onPicked: (String?) -> Unit): () -> Unit = remember { { onPicked(null) } }
+
+internal fun openFolderStore(reference: String): FolderStore? = null
+
+@Composable
 internal fun rememberWriterStore(): WriterStore = remember { WebWriterStore() }
 
 private class WebWriterStore : WriterStore {
@@ -105,6 +123,28 @@ private class WebWriterStore : WriterStore {
 @Composable
 internal fun rememberWriterPlatform(): WriterPlatform = remember { WebWriterPlatform() }
 
+private fun downloadBytes(fileName: String, base64: String, mime: String): Boolean = js(
+    """(() => {
+        try {
+            const bin = atob(base64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const blob = new Blob([bytes], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    })()""",
+)
+
 private class WebWriterPlatform : WriterPlatform {
     override val versionName: String = LanMoVersion
 
@@ -112,4 +152,7 @@ private class WebWriterPlatform : WriterPlatform {
 
     override fun exportMarkdown(fileName: String, content: String): ExportResult =
         if (downloadMarkdown(fileName, content)) ExportResult.Saved else ExportResult.Failed
+
+    override fun saveBackup(fileName: String, bytes: ByteArray): ExportResult =
+        if (downloadBytes(fileName, encodeBase64(bytes), "application/zip")) ExportResult.Saved else ExportResult.Failed
 }

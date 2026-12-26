@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
  * @param onLinkClick 点击链接时调用，参数是地址。返回 `true` 表示已经处理，返回 `false` 则交给系统打开，
  *   系统只会打开 http、https 和 mailto。传 `null` 时，其他协议和相对地址的链接显示为普通文字。
  * @param style 字体、颜色和间距。
+ * @param onCopyCode 代码块「复制」按钮的回调，参数是代码原文。传 `null` 时不显示复制按钮。
  */
 @Composable
 public fun MochiMarkdown(
@@ -42,10 +43,11 @@ public fun MochiMarkdown(
     modifier: Modifier = Modifier,
     onLinkClick: ((String) -> Boolean)? = null,
     style: MochiMarkdownStyle = MochiMarkdownDefaults.style(),
+    onCopyCode: ((String) -> Unit)? = null,
 ) {
     val document = rememberParsedMarkdown(text)
     Box(modifier.fillMaxWidth()) {
-        if (document != null) MochiMarkdown(document, onLinkClick = onLinkClick, style = style)
+        if (document != null) MochiMarkdown(document, onLinkClick = onLinkClick, style = style, onCopyCode = onCopyCode)
     }
 }
 
@@ -55,6 +57,7 @@ public fun MochiMarkdown(
  * @param document 由 [parseMochiMarkdown] 生成。
  * @param onLinkClick 点击链接时调用，规则与接收文字的版本相同。
  * @param style 字体、颜色和间距。
+ * @param onCopyCode 代码块「复制」按钮的回调，参数是代码原文。传 `null` 时不显示复制按钮。
  */
 @Composable
 public fun MochiMarkdown(
@@ -62,11 +65,12 @@ public fun MochiMarkdown(
     modifier: Modifier = Modifier,
     onLinkClick: ((String) -> Boolean)? = null,
     style: MochiMarkdownStyle = MochiMarkdownDefaults.style(),
+    onCopyCode: ((String) -> Unit)? = null,
 ) {
     val onOpen = rememberLinkOpener(onLinkClick)
     Column(modifier.fillMaxWidth()) {
         document.rows.forEach { row ->
-            MarkdownRowLayout(row, style, allowAnyLink = onLinkClick != null, onOpen = onOpen)
+            MarkdownRowLayout(row, style, allowAnyLink = onLinkClick != null, onOpen = onOpen, onCopyCode = onCopyCode)
         }
     }
 }
@@ -84,12 +88,14 @@ public fun MochiMarkdown(
  * @param modifier 用于每一段，例如左右边距。
  * @param onLinkClick 点击链接时调用，规则与 [MochiMarkdown] 相同。
  * @param style 字体、颜色和间距。传 `null` 使用 [MochiMarkdownDefaults.style]。
+ * @param onCopyCode 代码块「复制」按钮的回调，参数是代码原文。传 `null` 时不显示复制按钮。
  */
 public fun LazyListScope.mochiMarkdown(
     document: MochiMarkdownDocument,
     modifier: Modifier = Modifier,
     onLinkClick: ((String) -> Boolean)? = null,
     style: MochiMarkdownStyle? = null,
+    onCopyCode: ((String) -> Unit)? = null,
 ) {
     items(count = document.rows.size, contentType = { document.rows[it].content::class }) { index ->
         MarkdownRowLayout(
@@ -97,6 +103,7 @@ public fun LazyListScope.mochiMarkdown(
             style = style ?: MochiMarkdownDefaults.style(),
             allowAnyLink = onLinkClick != null,
             onOpen = rememberLinkOpener(onLinkClick),
+            onCopyCode = onCopyCode,
             modifier = modifier,
         )
     }

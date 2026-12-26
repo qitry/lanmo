@@ -31,6 +31,17 @@ internal fun formatUpdatedTime(millis: Long, now: Long): String {
     }
 }
 
+internal fun timestampForFileName(millis: Long): String {
+    val calendar = Calendar.getInstance().apply { timeInMillis = millis }
+    fun Int.twoDigits(): String = toString().padStart(2, '0')
+    val month = (calendar.get(Calendar.MONTH) + 1).twoDigits()
+    val day = calendar.get(Calendar.DAY_OF_MONTH).twoDigits()
+    val hour = calendar.get(Calendar.HOUR_OF_DAY).twoDigits()
+    val minute = calendar.get(Calendar.MINUTE).twoDigits()
+    val second = calendar.get(Calendar.SECOND).twoDigits()
+    return "${calendar.get(Calendar.YEAR)}$month$day-$hour$minute$second"
+}
+
 /** 安卓与桌面端共用的文件存储：先写临时文件再改名，避免写到一半退出损坏文稿。 */
 internal class FileWriterStore(private val directory: File) : WriterStore {
     override fun read(name: String): String? {

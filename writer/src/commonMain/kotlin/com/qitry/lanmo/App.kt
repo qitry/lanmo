@@ -7,10 +7,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.qitry.lanmo.ui.EditorScreen
+import com.qitry.lanmo.ui.FolderGateScreen
 import com.qitry.lanmo.ui.HomeScreen
+import com.qitry.lanmo.ui.OnboardingFlow
 import kotlinx.coroutines.delay
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.rememberMochiToastState
@@ -27,48 +32,122 @@ internal fun LanMoApp(
     store: WriterStore = rememberWriterStore(),
     platform: WriterPlatform = rememberWriterPlatform(),
     startRoute: String = HomeRoute,
+    folderMode: Boolean = supportsFolderMode,
+    initialFolder: FolderStore? = null,
 ) {
-    val repository = remember(store) { DocumentRepository(store) }
-    val settings = repository.settings
+    val settingsState = remember(store) { SettingsState(store) }
+    val settings = settingsState.value
+    var folderStore by remember(store) {
+        mutableStateOf(
+            when {
+                !folderMode -> null
+                initialFolder != null -> initialFolder
+                else -> settings.folderReference.takeIf { it.isNotBlank() }?.let(::openFolderStore)
+            },
+        )
+    }
+    val repository = remember(store, folderStore, folderMode) {
+        if (folderMode && folderStore == null) null else DocumentRepository(store, if (folderMode) folderStore else null)
+    }
+    val toast = rememberMochiToastState()
+    val pickFolder = rememberFolderPicker { reference ->
+        if (!reference.isNullOrBlank()) {
+            val opened = openFolderStore(reference)
+            if (opened != null) {
+                settingsState.update { it.copy(folderReference = opened.reference) }
+                settingsState.persist()
+                folderStore = opened
+            } else {
+                toast.show("无法打开所选文件夹")
+            }
+        }
+    }
+
+    LaunchedEffect(settings) {
+        delay(250)
+        settingsState.persist()
+    }
+    DisposableEffect(settingsState) {
+        onDispose { settingsState.persist() }
+    }
+    if (repository != null) {
+        LaunchedEffect(repository.documents) {
+            delay(350)
+            repository.persistDocuments()
+        }
+        DisposableEffect(repository) {
+            onDispose { repository.persistAll() }
+        }
+    }
+
+    fun backupAll() {
+        val repo = repository ?: return
+        val timestamp = nowMillis()
+        val bytes = buildBackupArchive(repo, timestamp)
+        val fileName = backupFileName(timestampForFileName(timestamp))
+        if (repo.isFileMode) {
+            val ok = repo.writeBackupFile(fileName, bytes)
+            toast.show(if (ok) "已备份到当前文件夹：$fileName" else "备份失败")
+        } else {
+            when (platform.saveBackup(fileName, bytes)) {
+                ExportResult.Saved -> toast.show("已下载备份：$fileName")
+                ExportResult.Cancelled -> Unit
+                ExportResult.Failed -> toast.show("备份失败")
+            }
+        }
+    }
+
     LanMoTheme(settings) {
         ProvideMochiIcons(LanMoIcons) {
             ProvideMochiOverscroll {
-                val nav = rememberMochiNavigator(startRoute)
-                val toast = rememberMochiToastState()
-
-                // 改动先在内存里生效，停手一小会儿再写盘；离开页面或应用时立即保存。
-                LaunchedEffect(repository.documents) {
-                    delay(350)
-                    repository.persistDocuments()
-                }
-                LaunchedEffect(settings) {
-                    delay(200)
-                    repository.persistSettings()
-                }
-                DisposableEffect(repository) {
-                    onDispose { repository.persistAll() }
-                }
-
-                MochiNavHost(nav, Modifier.fillMaxSize()) { route ->
-                    val documentId = route.removePrefix(EditorRoutePrefix)
-                        .takeIf { route.startsWith(EditorRoutePrefix) }
-                    if (documentId == null) {
-                        HomeScreen(
-                            repository = repository,
-                            toast = toast,
-                            onOpen = { id -> nav.push(EditorRoutePrefix + id) },
+                when {
+                    !settings.onboarded -> {
+                        OnboardingFlow(
+                            settings = settings,
+                            onUpdateSettings = { transform -> settingsState.update(transform) },
+                            folderName = folderStore?.displayName,
+                            onPickFolder = pickFolder,
+                            onFinish = {
+                                settingsState.update { it.copy(onboarded = true) }
+                                settingsState.persist()
+                            },
                         )
-                    } else {
-                        EditorScreen(
-                            documentId = documentId,
-                            repository = repository,
-                            platform = platform,
-                            toast = toast,
-                            onBack = { nav.pop() },
-                        )
+                        MochiToastHost(toast)
+                    }
+
+                    folderMode && folderStore == null -> {
+                        FolderGateScreen(onPickFolder = pickFolder)
+                        MochiToastHost(toast)
+                    }
+
+                    repository != null -> {
+                        val nav = rememberMochiNavigator(startRoute)
+                        MochiNavHost(nav, Modifier.fillMaxSize()) { route ->
+                            val documentId = route.removePrefix(EditorRoutePrefix)
+                                .takeIf { route.startsWith(EditorRoutePrefix) }
+                            if (documentId == null) {
+                                HomeScreen(
+                                    repository = repository,
+                                    settingsState = settingsState,
+                                    toast = toast,
+                                    onPickFolder = pickFolder,
+                                    onOpen = { id -> nav.push(EditorRoutePrefix + id) },
+                                    onBackup = ::backupAll,
+                                )
+                            } else {
+                                EditorScreen(
+                                    documentId = documentId,
+                                    repository = repository,
+                                    settingsState = settingsState,
+                                    platform = platform,
+                                    toast = toast,
+                                    onBack = { nav.pop() },
+                                )
+                            }
+                        }
+                        MochiToastHost(toast)
                     }
                 }
-                MochiToastHost(toast)
             }
         }
     }

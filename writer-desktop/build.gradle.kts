@@ -28,6 +28,8 @@ java {
 dependencies {
     implementation(project(":mochi-compose"))
     implementation(project(":mochi-icons"))
+    implementation(project(":mochi-ios"))
+    implementation(project(":mochi-nothing"))
     implementation(project(":mochi-markdown"))
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.serialization.json)

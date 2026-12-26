@@ -3,10 +3,11 @@
 
 package com.qitry.lanmo
 
+import androidx.compose.ui.graphics.Color
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 
-/** 一篇 Markdown 文稿。标题和正文分开保存，导出时再拼成完整文档。 */
+/** 一篇 Markdown 文稿。本地模式保存在设置存储里，文件模式对应文件夹里的一个 .md 文件。 */
 @Serializable
 internal data class Document(
     val id: String,
@@ -38,13 +39,69 @@ internal enum class EditorFont(val label: String) {
     Mono("等宽"),
 }
 
-/** 应用设置。默认不开启壁纸取色（莫奈），使用蓝白配色。 */
+@Serializable
+internal enum class ThemeStyle { Mochi, Ios }
+
+@Serializable
+internal enum class PaletteChoice(val label: String) {
+    Tonal("Tonal"),
+    Expressive("Expressive"),
+    Vibrant("Vibrant"),
+    Neutral("Neutral"),
+    Content("Content"),
+    Fidelity("Fidelity"),
+}
+
+@Serializable
+internal enum class TopBarEdge(val label: String) {
+    Frosted("毛玻璃"),
+    GradientBlur("渐变模糊"),
+    SolidFade("实色渐隐"),
+    TranslucentFade("半透明渐隐"),
+}
+
+internal const val DefaultKeyColorArgb: Int = 0xFF2563EB.toInt()
+
+/**
+ * 应用设置。默认是蓝白配色、不开启壁纸取色（莫奈）；主题设置支持 Mochi 的静态主题色板、
+ * iOS 外观、Nothing 配色、纯黑背景与液态玻璃。web 端只持久化写作设置和引导状态，主题仅在本次会话生效。
+ */
 @Serializable
 internal data class WriterSettings(
     val appearance: Appearance = Appearance.System,
     val monet: Boolean = false,
     val fontSize: EditorFontSize = EditorFontSize.Standard,
     val editorFont: EditorFont = EditorFont.Sans,
+    val themeStyle: ThemeStyle = ThemeStyle.Mochi,
+    val nothingPalette: Boolean = false,
+    val keyColorArgb: Int = DefaultKeyColorArgb,
+    val palette: PaletteChoice = PaletteChoice.Tonal,
+    val contrastLevel: Float = 0f,
+    val pureBlackDark: Boolean = false,
+    val serifTitles: Boolean = true,
+    val glass: Boolean = false,
+    val frostedGlass: Boolean = false,
+    val topBarEdge: TopBarEdge = TopBarEdge.Frosted,
+    val onboarded: Boolean = false,
+    val folderReference: String = "",
+) {
+    val keyColor: Color get() = Color(keyColorArgb)
+}
+
+/** web 端不保存主题设置：恢复成默认的蓝白配色，写作设置与引导状态保留。 */
+internal fun WriterSettings.withDefaultTheme(): WriterSettings = copy(
+    appearance = Appearance.System,
+    monet = false,
+    themeStyle = ThemeStyle.Mochi,
+    nothingPalette = false,
+    keyColorArgb = DefaultKeyColorArgb,
+    palette = PaletteChoice.Tonal,
+    contrastLevel = 0f,
+    pureBlackDark = false,
+    serifTitles = true,
+    glass = false,
+    frostedGlass = false,
+    topBarEdge = TopBarEdge.Frosted,
 )
 
 internal fun newDocumentId(timestamp: Long): String {
@@ -52,18 +109,37 @@ internal fun newDocumentId(timestamp: Long): String {
     return "${timestamp.toString(36)}-$suffix"
 }
 
-/** 文件名里不能出现的字符统一换成空格，空标题回退到「未命名文稿」。 */
-internal fun exportFileName(title: String): String {
+/** 标题转成安全的文件名主干：去掉路径分隔符等非法字符，空标题回退到「未命名文稿」。 */
+internal fun sanitizeTitleForFileName(title: String): String {
     val cleaned = title.trim().ifEmpty { "未命名文稿" }
         .map { if (it in "/\\:*?\"<>|\n\r\t") ' ' else it }
         .joinToString("")
         .replace(Regex("\\s+"), " ")
         .trim()
-        .take(48)
+        .take(60)
         .trim()
         .ifEmpty { "未命名文稿" }
-    return "$cleaned.md"
+    return cleaned
 }
+
+internal fun markdownFileName(title: String): String = sanitizeTitleForFileName(title) + ".md"
+
+internal fun titleFromFileName(name: String): String =
+    if (name.endsWith(".md", ignoreCase = true)) name.dropLast(3).trim().ifEmpty { "未命名文稿" } else name.trim().ifEmpty { "未命名文稿" }
+
+/** 在已有标题里找一个不重名的名字：先试 [base]，重名时依次追加 2、3…… */
+internal fun uniqueTitle(base: String, existingLowercase: Set<String>): String {
+    val clean = sanitizeTitleForFileName(base)
+    if (clean.lowercase() !in existingLowercase) return clean
+    var number = 2
+    while ("$clean $number".lowercase() in existingLowercase) number++
+    return "$clean $number"
+}
+
+/** 文件名里不能出现的字符统一换成空格，空标题回退到「未命名文稿」。 */
+internal fun exportFileName(title: String): String = sanitizeTitleForFileName(title) + ".md"
+
+internal fun backupFileName(stamp: String): String = "蓝墨备份-$stamp.zip"
 
 /** 导出的完整文档：标题不为空且正文还没有一级标题时，把标题补成一级标题。 */
 internal fun markdownDocumentText(title: String, body: String): String {

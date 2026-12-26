@@ -4,7 +4,9 @@
 package com.qitry.lanmo
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
@@ -15,9 +17,12 @@ import java.awt.Frame
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
+import javax.swing.JFileChooser
 import kotlinx.coroutines.runBlocking
 
 internal val supportsWallpaperColors: Boolean = false
+
+internal val supportsFolderMode: Boolean = true
 
 private fun variableFamily(name: String, vararg weights: Int): FontFamily {
     val bytes by lazy { runBlocking { Res.readBytes("files/font/$name.ttf") } }
@@ -60,6 +65,28 @@ internal fun rememberWriterStore(): WriterStore = remember {
 @Composable
 internal fun rememberWriterPlatform(): WriterPlatform = remember { DesktopWriterPlatform() }
 
+@Composable
+internal fun rememberFolderPicker(onPicked: (String?) -> Unit): () -> Unit {
+    val currentOnPicked by rememberUpdatedState(onPicked)
+    return remember {
+        {
+            val chooser = JFileChooser()
+            chooser.dialogTitle = "选择文稿文件夹"
+            chooser.fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+            chooser.isMultiSelectionEnabled = false
+            val result = chooser.showOpenDialog(null)
+            if (result == JFileChooser.APPROVE_OPTION) {
+                currentOnPicked(chooser.selectedFile?.absolutePath)
+            } else {
+                currentOnPicked(null)
+            }
+        }
+    }
+}
+
+internal fun openFolderStore(reference: String): FolderStore? =
+    File(reference).takeIf { it.isDirectory }?.let { DesktopFolderStore(it) }
+
 private class DesktopWriterPlatform : WriterPlatform {
     override val versionName: String = LanMoVersion
 
@@ -79,4 +106,68 @@ private class DesktopWriterPlatform : WriterPlatform {
         File(directory, chosenFile).writeText(content, Charsets.UTF_8)
         ExportResult.Saved
     }.getOrDefault(ExportResult.Failed)
+}
+
+/** 桌面端的文件夹存储：直接读写用户选中的本地目录。 */
+private class DesktopFolderStore(private val root: File) : FolderStore {
+    override val displayName: String get() = root.name.ifEmpty { root.absolutePath }
+
+    override val reference: String get() = root.absolutePath
+
+    private fun file(id: String): File? {
+        if (id.contains('/') || id.contains('\\') || id == "." || id == "..") return null
+        return File(root, id)
+    }
+
+    override fun listMarkdown(): List<FolderFile> =
+        root.listFiles().orEmpty()
+            .filter { it.isFile && it.name.endsWith(".md", ignoreCase = true) }
+            .map { FolderFile(id = it.name, name = it.name, lastModified = it.lastModified()) }
+
+    override fun read(id: String): String? = file(id)?.takeIf { it.isFile }?.let { target ->
+        runCatching { target.readText(Charsets.UTF_8) }.getOrNull()
+    }
+
+    override fun create(fileName: String, content: String): FolderFile? {
+        val target = File(root, fileName)
+        if (target.exists()) return null
+        return runCatching {
+            target.writeText(content, Charsets.UTF_8)
+            FolderFile(id = target.name, name = target.name, lastModified = target.lastModified())
+        }.getOrNull()
+    }
+
+    override fun write(id: String, content: String): Boolean {
+        val target = file(id)?.takeIf { it.isFile } ?: return false
+        return runCatching {
+            val temp = File(root, ".${target.name}.tmp")
+            temp.writeText(content, Charsets.UTF_8)
+            if (!temp.renameTo(target)) {
+                target.writeText(content, Charsets.UTF_8)
+                temp.delete()
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    override fun rename(id: String, newName: String): FolderFile? {
+        val source = file(id)?.takeIf { it.isFile } ?: return null
+        val target = File(root, newName)
+        if (target.exists() && target.name != source.name) return null
+        return runCatching {
+            if (!source.renameTo(target)) return null
+            FolderFile(id = target.name, name = target.name, lastModified = target.lastModified())
+        }.getOrNull()
+    }
+
+    override fun delete(id: String): Boolean = file(id)?.delete() == true
+
+    override fun writeBackup(fileName: String, bytes: ByteArray): Boolean {
+        val target = File(root, fileName)
+        if (target.exists()) return false
+        return runCatching {
+            target.writeBytes(bytes)
+            true
+        }.getOrDefault(false)
+    }
 }
