@@ -299,6 +299,7 @@ private val GfmFlavour = GFMFlavourDescriptor(
 
 private sealed interface InlineSegment {
     data class Text(val text: AnnotatedString) : InlineSegment
+    data class Code(val text: String) : InlineSegment
     data class Image(val url: String, val alt: String) : InlineSegment
     data class Math(val item: MathItem) : InlineSegment
 }
@@ -492,7 +493,12 @@ private class InlineWalker(
             MarkdownElementTypes.CODE_SPAN -> {
                 val raw = node.children.inside(1).joinToString("") { slice(it) }.replace('\n', ' ')
                 val code = if (raw.isBlank()) raw else raw.removeSurrounding(" ")
-                if (code.isNotEmpty()) appendText(code, style.copy(code = true))
+                if (code.isNotEmpty()) {
+                    flushPending(' ')
+                    flushRun()
+                    segments += InlineSegment.Code(code)
+                    pending = Break.None
+                }
             }
             MarkdownElementTypes.INLINE_LINK -> {
                 val url = destination(node)
@@ -771,7 +777,7 @@ private fun InlineSegmentsView(
     modifier: Modifier = Modifier,
 ) {
     val colors = ctx.colors
-    val hasRichInline = segments.any { it is InlineSegment.Image || it is InlineSegment.Math }
+    val hasRichInline = segments.any { it is InlineSegment.Image || it is InlineSegment.Math || it is InlineSegment.Code }
     if (!hasRichInline) {
         val annotated = remember(segments) {
             buildAnnotatedString {
@@ -791,6 +797,7 @@ private fun InlineSegmentsView(
         segments.forEach { segment ->
             when (segment) {
                 is InlineSegment.Text -> BasicText(text = segment.text, style = style)
+                is InlineSegment.Code -> InlineCodeView(segment.text, ctx, style)
                 is InlineSegment.Image -> MarkdownImage(
                     url = segment.url,
                     alt = segment.alt,
@@ -1041,6 +1048,26 @@ private fun htmlBlockText(node: ASTNode, source: String): String {
         }
     }
     return html.replace(Regex("<[^>]+>"), "").trim()
+}
+
+@Composable
+private fun InlineCodeView(text: String, ctx: RenderContext, style: TextStyle) {
+    val codeStyle = style.copy(
+        fontFamily = ctx.fonts.mono,
+        fontSize = (ctx.baseSize * 0.88f).sp,
+        lineHeight = (ctx.baseSize * 0.88f * 1.25f).sp,
+        letterSpacing = 0.sp,
+        color = ctx.colors.onSurface,
+    )
+    Box(
+        Modifier
+            .padding(horizontal = 1.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(ctx.colors.surfaceContainerHigh)
+            .padding(horizontal = 4.dp, vertical = 1.dp),
+    ) {
+        BasicText(text = text, style = codeStyle, softWrap = false)
+    }
 }
 
 /** 预览里的图片：支持网络地址、data: base64 和文稿文件夹里的相对路径。 */

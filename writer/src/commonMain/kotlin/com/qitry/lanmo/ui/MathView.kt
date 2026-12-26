@@ -299,12 +299,20 @@ internal fun MathFormula(
 ) {
     val node = remember(tex) { MathParser(tex).parse() }
     val fonts = LocalWriterFonts.current
-    val baseSize = (if (baseStyle.fontSize.isSp) baseStyle.fontSize.value else 17f) * (if (display) 1.25f else 1.02f)
-    val base = remember(baseStyle, color, fonts, baseSize) {
+    val rawSize = if (baseStyle.fontSize.isSp) baseStyle.fontSize.value else 17f
+    val baseSize = rawSize * if (display) 1.25f else 1f
+    val lineHeight = if (display) {
+        (baseSize * 1.35f).sp
+    } else if (baseStyle.lineHeight.isSp) {
+        baseStyle.lineHeight
+    } else {
+        (baseSize * 1.45f).sp
+    }
+    val base = remember(baseStyle, color, fonts, baseSize, lineHeight) {
         baseStyle.copy(
             color = color,
             fontSize = baseSize.sp,
-            lineHeight = (baseSize * 1.35f).sp,
+            lineHeight = lineHeight,
             fontFamily = fonts.serif,
         )
     }
