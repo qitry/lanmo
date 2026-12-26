@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>蓝墨</title>
+  <meta name="description" content="蓝墨，一款基于 Mochi Compose 的 Markdown 写作应用。">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <style>
+    html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: #f4f7ff; }
+    #lanmo { width: 100%; height: 100%; touch-action: none; }
+    #loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      font: 15px/1.6 system-ui, sans-serif; color: #46506a; text-align: center; padding: 24px;
+    }
+    #loading svg { width: 64px; height: 64px; }
+    @media (prefers-color-scheme: dark) {
+      html, body { background: #0d1117; }
+      #loading { color: #c5ccd9; }
+    }
+  </style>
+</head>
+<body>
+  <div id="lanmo"></div>
+  <div id="loading" role="status">
+    <svg viewBox="0 0 108 108" aria-hidden="true">
+      <rect x="4" y="4" width="100" height="100" rx="24" fill="#2563EB"/>
+      <g transform="translate(30 30) scale(2)" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14.086 18.412A2 2 0 0 1 12.67 19H5v-7.672a2 2 0 0 1 0.586 -1.414L11.75 3.75a6 6 0 1 1 8.49 8.49z"/>
+        <path d="M16 8 2 22"/>
+        <path d="M17.488 15H9"/>
+      </g>
+    </svg>
+    <span id="message">正在加载</span>
+  </div>
+  <script>
+    const zh = navigator.language.startsWith('zh');
+    const say = (cn, en) => {
+      const message = document.getElementById('message');
+      if (message) message.textContent = zh ? cn : en;
+    };
+    if (!zh) { document.documentElement.lang = 'en'; document.title = 'LanMo'; }
+    say('正在加载', 'Loading');
+    window.addEventListener('error', () => say('打不开蓝墨。请用新版 Chrome、Edge、Firefox 或 Safari 重试。', 'LanMo could not start. Try a recent version of Chrome, Edge, Firefox or Safari.'));
+    window.addEventListener('unhandledrejection', () => say('蓝墨没有加载成功，请刷新重试。', 'LanMo did not finish loading. Refresh to try again.'));
+  </script>
+  <script src="lanmo.js"></script>
+</body>
+</html>

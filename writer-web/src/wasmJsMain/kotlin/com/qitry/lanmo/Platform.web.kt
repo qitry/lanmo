@@ -1,0 +1,115 @@
+// Copyright 2026, LanMo contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package com.qitry.lanmo
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.platform.Font
+import kotlinx.browser.localStorage
+import ui.feice.mochi.platform.readBundledResource
+
+internal val supportsWallpaperColors: Boolean = false
+
+private fun variableFamily(name: String, vararg weights: Int): FontFamily = FontFamily(
+    weights.map { weight ->
+        Font(
+            identity = "$name-$weight",
+            getData = { readBundledResource("files/font/$name.ttf") },
+            weight = FontWeight(weight),
+            variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
+        )
+    },
+)
+
+internal val writerSans by lazy { variableFamily("noto_sans", 400, 500, 600, 700) }
+
+internal val writerSerif by lazy { variableFamily("noto_serif", 400, 700) }
+
+internal val writerMono by lazy {
+    FontFamily(
+        Font(
+            identity = "noto_mono",
+            getData = { readBundledResource("files/font/noto_mono.otf") },
+        ),
+    )
+}
+
+private fun wallClock(): Double = js("Date.now()")
+
+internal fun nowMillis(): Long = wallClock().toLong()
+
+private fun dateField(millis: Long, index: Int): Int {
+    val time = millis.toDouble()
+    val value: Double = js(
+        "(() => { const d = new Date(time); return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()][index]; })()",
+    )
+    return value.toInt()
+}
+
+internal fun formatUpdatedTime(millis: Long, now: Long): String {
+    val year = dateField(millis, 0)
+    val month = dateField(millis, 1)
+    val day = dateField(millis, 2)
+    val hour = dateField(millis, 3).toString().padStart(2, '0')
+    val minute = dateField(millis, 4).toString().padStart(2, '0')
+    val currentYear = dateField(now, 0)
+    val currentMonth = dateField(now, 1)
+    val currentDay = dateField(now, 2)
+    val yesterday = now - 86_400_000L
+    val sameYear = year == currentYear
+    val sameDay = sameYear && month == currentMonth && day == currentDay
+    val isYesterday = sameYear && month == dateField(yesterday, 1) && day == dateField(yesterday, 2)
+    return when {
+        sameDay -> "今天 $hour:$minute"
+        isYesterday -> "昨天 $hour:$minute"
+        sameYear -> "${month}月${day}日"
+        else -> "${year}年${month}月${day}日"
+    }
+}
+
+@Composable
+internal fun rememberWriterStore(): WriterStore = remember { WebWriterStore() }
+
+private class WebWriterStore : WriterStore {
+    override fun read(name: String): String? = runCatching { localStorage.getItem("lanmo.$name") }.getOrNull()
+
+    override fun write(name: String, value: String) {
+        runCatching { localStorage.setItem("lanmo.$name", value) }
+    }
+}
+
+@Composable
+internal fun rememberWriterPlatform(): WriterPlatform = remember { WebWriterPlatform() }
+
+private class WebWriterPlatform : WriterPlatform {
+    override val versionName: String = LanMoVersion
+
+    override fun copyText(text: String): Boolean =
+        js("navigator.clipboard ? (navigator.clipboard.writeText(text).catch(() => {}), true) : false")
+
+    override fun exportMarkdown(fileName: String, content: String): ExportResult {
+        val saved: Boolean = js(
+            """(() => {
+                try {
+                    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            })()""",
+        )
+        return if (saved) ExportResult.Saved else ExportResult.Failed
+    }
+}

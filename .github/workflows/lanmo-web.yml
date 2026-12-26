@@ -1,24 +1,12 @@
-name: Web
+name: LanMo Web
 
-# 网页版示例，只在相关目录变动时跑。main 上构建成功后更新 GitHub Pages
 on:
   push:
     branches: ["**"]
-    paths:
-      - ".github/workflows/web.yml"
-      - "web/**"
-      - "example-web/**"
-      - "native-win/mochi-compose/src/commonMain/**"
-      - "example/src/commonMain/**"
-      - "example-desktop/src/main/**"
-      - "mochi-*/src/commonMain/**"
-      - "mochi-*/src/desktopMain/**"
-      - "gradle/**"
-      - "settings.gradle.kts"
   workflow_dispatch:
 
 concurrency:
-  group: web-${{ github.ref }}
+  group: lanmo-web-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -55,23 +43,23 @@ jobs:
           python3 web/scripts/build_skiko_web.py
 
       - name: Build site
-        run: ./gradlew --no-daemon --continue -Pmochi.web -Dorg.gradle.jvmargs=-Xmx6g -Pkotlin.daemon.jvmargs=-Xmx6g :example-web:wasmJsBrowserDistribution
+        run: ./gradlew --no-daemon --continue -Pmochi.web -Dorg.gradle.jvmargs=-Xmx6g -Pkotlin.daemon.jvmargs=-Xmx6g :writer-web:wasmJsBrowserDistribution
 
       - name: Report size
         run: |
-          cd example-web/build/dist/wasmJs/productionExecutable
+          cd writer-web/build/dist/wasmJs/productionExecutable
           find . -type f -printf '%s %p\n' | sort -rn | head -20
           for f in *.wasm *.js; do echo "$f gzip $(gzip -9c "$f" | wc -c)"; done
 
       - uses: actions/upload-artifact@v4
         with:
-          name: mochi-web
-          path: example-web/build/dist/wasmJs/productionExecutable
+          name: lanmo-web
+          path: writer-web/build/dist/wasmJs/productionExecutable
 
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
-          path: example-web/build/dist/wasmJs/productionExecutable
+          path: writer-web/build/dist/wasmJs/productionExecutable
 
   deploy:
     if: github.ref == 'refs/heads/main'

@@ -37,6 +37,8 @@ dependencyResolutionManagement {
 }
 rootProject.name = "mochi"
 include(":mochi-compose", ":example", ":example-desktop")
+// 蓝墨 Markdown 编辑器：安卓、桌面与网页入口共用 writer/src/commonMain 的界面代码
+include(":writer", ":writer-desktop")
 include(":mochi-nothing")
 include(":mochi-ios")
 include(":mochi-material3")
@@ -67,7 +69,7 @@ if (System.getProperty("os.name").startsWith("Windows")) {
 }
 // 网页版：加 -Pmochi.web 才参与构建，其他平台的构建与发布内容不变
 if (providers.gradleProperty("mochi.web").isPresent) {
-    include(":web:mochi-compose", ":example-web")
+    include(":web:mochi-compose", ":example-web", ":writer-web")
 }
 // 键盘、独立输入法、扫描应用和人声分离转换器：按目录是否存在动态加入，公开仓库和 CI 无对应目录时不编译
 listOf("mochi-keyboard", "mochi-ime", "mochi-scan", "mochi-vocal").filter {
