@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,6 +55,11 @@ internal fun rememberWriterFonts(): WriterFonts {
             mono = FontFamily.Monospace,
         )
     }
+}
+
+@Composable
+internal fun LanMoBackHandler(enabled: Boolean = true, onBack: () -> Unit) {
+    BackHandler(enabled = enabled, onBack = onBack)
 }
 
 @Composable

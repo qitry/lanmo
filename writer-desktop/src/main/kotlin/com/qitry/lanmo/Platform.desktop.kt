@@ -90,6 +90,11 @@ internal fun rememberWriterFonts(): WriterFonts = remember {
 }
 
 @Composable
+internal fun LanMoBackHandler(enabled: Boolean = true, onBack: () -> Unit) {
+    // 桌面端没有系统返回键
+}
+
+@Composable
 internal fun rememberMarkdownFilePicker(onPicked: (String?, String?) -> Unit): () -> Unit {
     val currentOnPicked by rememberUpdatedState(onPicked)
     return remember {

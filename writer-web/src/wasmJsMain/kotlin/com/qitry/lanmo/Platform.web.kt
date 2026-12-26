@@ -93,6 +93,11 @@ private fun pickMarkdownFile(onPicked: (String?, String?) -> Unit) {
 }
 
 @Composable
+internal fun LanMoBackHandler(enabled: Boolean = true, onBack: () -> Unit) {
+    // 网页端没有系统返回键
+}
+
+@Composable
 internal fun rememberMarkdownFilePicker(onPicked: (String?, String?) -> Unit): () -> Unit {
     val currentOnPicked by rememberUpdatedState(onPicked)
     return remember { { pickMarkdownFile { name, content -> currentOnPicked(name, content) } } }

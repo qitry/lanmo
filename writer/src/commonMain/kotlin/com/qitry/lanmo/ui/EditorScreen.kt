@@ -336,6 +336,7 @@ internal fun EditorScreen(
         else -> "已保存"
     }
 
+    LanMoBackHandler(enabled = !confirmDelete) { onBack() }
     val editListState = rememberLazyListState()
     val previewListState = rememberLazyListState()
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()

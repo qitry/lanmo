@@ -89,6 +89,7 @@ internal fun OnboardingFlow(
         }
     }
     var step by rememberSaveable { mutableIntStateOf(0) }
+    LanMoBackHandler(enabled = step > 0) { step-- }
     val pager = remember { Animatable(0f) }
     LaunchedEffect(step) {
         pager.animateTo(step.toFloat(), spring(dampingRatio = 0.92f, stiffness = 240f))

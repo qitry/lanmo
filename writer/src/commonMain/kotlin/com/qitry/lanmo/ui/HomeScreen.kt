@@ -81,6 +81,7 @@ import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.picker.MochiSeedPalette
 import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
 @Composable
@@ -104,12 +105,41 @@ internal fun HomeScreen(
             ) { tint -> MochiLucideIcon("settings", tint = tint) },
         )
     }
-    // 上滑时底栏不再收缩，始终完整显示
-    MochiTabScaffold(items = tabs, collapseOnScroll = false) { index ->
-        if (index == 0) {
-            LibraryTab(repository, settingsState, toast, onOpen, onBackup)
-        } else {
-            SettingsHost(repository, settingsState, onPickFolder, onBackup)
+    var settingsPage by rememberSaveable { mutableStateOf("main") }
+    var previousPage by rememberSaveable { mutableStateOf("main") }
+    val openPage: (String) -> Unit = { target ->
+        previousPage = settingsPage
+        settingsPage = target
+    }
+    val backPage: () -> Unit = { settingsPage = previousPage.ifEmpty { "main" } }
+    // 系统返回键：在设置子页面里先回到上一级，而不是退出应用
+    LanMoBackHandler(enabled = settingsPage != "main") { backPage() }
+    Box(Modifier.fillMaxSize()) {
+        // 上滑时底栏不再收缩，始终完整显示
+        MochiTabScaffold(items = tabs, collapseOnScroll = false) { index ->
+            if (index == 0) {
+                LibraryTab(repository, settingsState, toast, onOpen, onBackup)
+            } else {
+                SettingsMainScreen(repository, settingsState, onOpen = openPage)
+            }
+        }
+        // 子页面全屏覆盖，不显示底栏
+        if (settingsPage != "main") {
+            Box(Modifier.fillMaxSize().background(MochiDefaults.groupedBackground())) {
+                when (settingsPage) {
+                    "theme" -> ThemeSettingsScreen(settingsState, onBack = backPage)
+                    "editor" -> EditorSettingsScreen(settingsState, onBack = backPage)
+                    "general" -> GeneralSettingsScreen(
+                        repository = repository,
+                        settingsState = settingsState,
+                        onPickFolder = onPickFolder,
+                        onBackup = onBackup,
+                        onOpenAbout = { openPage("about") },
+                        onBack = backPage,
+                    )
+                    "about" -> AboutScreen(onBack = backPage)
+                }
+            }
         }
     }
 }
@@ -361,36 +391,6 @@ private fun DocumentRow(
 }
 
 // ---------- 设置与子页面 ----------
-
-@Composable
-private fun SettingsHost(
-    repository: DocumentRepository,
-    settingsState: SettingsState,
-    onPickFolder: () -> Unit,
-    onBackup: () -> Unit,
-) {
-    var page by rememberSaveable { mutableStateOf("main") }
-    var previousPage by rememberSaveable { mutableStateOf("main") }
-    val open: (String) -> Unit = { target ->
-        previousPage = page
-        page = target
-    }
-    val back: () -> Unit = { page = previousPage.ifEmpty { "main" } }
-    when (page) {
-        "theme" -> ThemeSettingsScreen(settingsState, onBack = { page = "main" })
-        "editor" -> EditorSettingsScreen(settingsState, onBack = { page = "main" })
-        "general" -> GeneralSettingsScreen(
-            repository = repository,
-            settingsState = settingsState,
-            onPickFolder = onPickFolder,
-            onBackup = onBackup,
-            onOpenAbout = { open("about") },
-            onBack = { page = "main" },
-        )
-        "about" -> AboutScreen(onBack = back)
-        else -> SettingsMainScreen(repository, settingsState, onOpen = open)
-    }
-}
 
 @Composable
 private fun SettingsMainScreen(
