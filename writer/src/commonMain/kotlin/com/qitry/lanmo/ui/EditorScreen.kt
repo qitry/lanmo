@@ -646,8 +646,9 @@ private fun PreviewPane(
     val fonts = LocalWriterFonts.current
     val fontFamily = remember(fonts, settings.editorFontChoice) { fonts.familyFor(settings.editorFontChoice) }
     val bodyFontSize = settings.fontSize.sizeSp.sp
-    val bodyStyle = remember(fontFamily, bodyFontSize, colorScheme.onSurface) {
-        MochiTheme.textStyles.body.copy(
+    val baseBodyStyle = MochiTheme.textStyles.body
+    val bodyStyle = remember(baseBodyStyle, fontFamily, bodyFontSize, colorScheme.onSurface) {
+        baseBodyStyle.copy(
             fontFamily = fontFamily,
             fontSize = bodyFontSize,
             lineHeight = (bodyFontSize.value * 1.65f).sp,

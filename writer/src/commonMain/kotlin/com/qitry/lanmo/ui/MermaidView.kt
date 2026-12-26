@@ -259,7 +259,7 @@ private fun parseSequence(code: String): SequenceDiagram? {
                 val body = line.substringAfter(' ').trim()
                 val id = body.substringBefore(" as ").trim()
                 val label = if (" as " in body) body.substringAfter(" as ").trim() else id
-                participants.putIfAbsent(id, cleanLabel(label))
+                if (id !in participants) participants[id] = cleanLabel(label)
             }
             line.startsWith("Note ") || line.startsWith("loop ") || line.startsWith("alt ") ||
                 line.startsWith("else") || line.startsWith("end") || line.startsWith("opt ") ||
@@ -271,8 +271,8 @@ private fun parseSequence(code: String): SequenceDiagram? {
                     val arrow = match.groupValues[2]
                     val to = match.groupValues[3]
                     val text = match.groupValues[4].trim()
-                    participants.putIfAbsent(from, from)
-                    participants.putIfAbsent(to, to)
+                    if (from !in participants) participants[from] = from
+                    if (to !in participants) participants[to] = to
                     messages += SequenceMessage(from, to, text, arrow.startsWith("--"))
                 }
             }
@@ -329,7 +329,7 @@ private fun FlowChartView(graph: FlowGraph, modifier: Modifier = Modifier) {
 
         val measured = graph.nodes.associate { node ->
             val result = measurer.measure(AnnotatedString(node.label), labelStyle, constraints = Constraints(maxWidth = maxLabelWidth))
-            node.id to (result to max(minW, result.size.width + padH * 2) to max(minH, result.size.height + padV * 2))
+            node.id to Triple(result, max(minW, result.size.width + padH * 2), max(minH, result.size.height + padV * 2))
         }
         val layers = HashMap<String, Int>()
         graph.nodes.forEach { layers[it.id] = 0 }
