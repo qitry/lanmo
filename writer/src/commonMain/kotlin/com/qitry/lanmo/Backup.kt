@@ -26,20 +26,20 @@ private val BackupJson = Json {
  * 一键备份的内容：每篇文稿一个 .md 文件，再加一份含完整元数据的 lanmo-backup.json。
  * 文稿标题里的非法文件名字符会清理掉，重名时追加序号。
  */
-internal fun buildBackupArchive(repository: DocumentRepository, createdAt: Long): ByteArray {
+internal fun buildBackupArchive(repository: DocumentRepository, settings: WriterSettings, createdAt: Long): ByteArray {
     val entries = ArrayList<Pair<String, ByteArray>>()
     val used = HashSet<String>()
     for (doc in repository.documents) {
         val base = uniqueTitle(sanitizeTitleForFileName(doc.displayTitle), used)
         used += base.lowercase()
-        entries += "${base}.md" to markdownDocumentText(doc.title, doc.body).toByteArray(Charsets.UTF_8)
+        entries += "${base}.md" to markdownDocumentText(doc.title, doc.body).encodeToByteArray()
     }
     val meta = BackupMeta(
         createdAt = createdAt,
         mode = if (repository.isFileMode) "folder" else "local",
         documents = repository.documents,
-        settings = repository.settings.copy(folderReference = ""),
+        settings = settings.copy(folderReference = ""),
     )
-    entries += "lanmo-backup.json" to BackupJson.encodeToString(meta).toByteArray(Charsets.UTF_8)
+    entries += "lanmo-backup.json" to BackupJson.encodeToString(meta).encodeToByteArray()
     return buildZip(entries)
 }

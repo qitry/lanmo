@@ -83,7 +83,7 @@ internal fun LanMoApp(
     fun backupAll() {
         val repo = repository ?: return
         val timestamp = nowMillis()
-        val bytes = buildBackupArchive(repo, timestamp)
+        val bytes = buildBackupArchive(repo, settings, timestamp)
         val fileName = backupFileName(timestampForFileName(timestamp))
         if (repo.isFileMode) {
             val ok = repo.writeBackupFile(fileName, bytes)

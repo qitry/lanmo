@@ -12,7 +12,7 @@ internal fun buildZip(entries: List<Pair<String, ByteArray>>): ByteArray {
     val central = ByteWriter()
     var offset = 0
     for ((name, data) in entries) {
-        val nameBytes = name.toByteArray(Charsets.UTF_8)
+        val nameBytes = name.encodeToByteArray()
         val crc = crc32(data)
         out.writeU32(0x04034b50L)
         out.writeU16(20)

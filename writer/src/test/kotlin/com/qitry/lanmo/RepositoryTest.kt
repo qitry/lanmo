@@ -228,7 +228,7 @@ class RepositoryTest {
         folder.create("第二篇.md", "正文二")
         val repo = DocumentRepository(store, folder = folder, now = { clock })
 
-        val bytes = buildBackupArchive(repo, createdAt = 1_800_000_000_000L)
+        val bytes = buildBackupArchive(repo, SettingsState(store).value, createdAt = 1_800_000_000_000L)
         val entries = readZip(bytes)
         assertTrue(entries.containsKey("第一篇.md"))
         assertTrue(entries.containsKey("第二篇.md"))
@@ -247,7 +247,7 @@ class RepositoryTest {
         val repo = repository()
         val doc = repo.createDocument()!!
         repo.updateContent(doc.id, "我的/文稿", "正文")
-        val entries = readZip(buildBackupArchive(repo, createdAt = 1L))
+        val entries = readZip(buildBackupArchive(repo, SettingsState(store).value, createdAt = 1L))
         assertTrue(entries.containsKey("欢迎使用蓝墨.md"))
         assertTrue(entries.containsKey("我的 文稿.md"))
         val text = entries["我的 文稿.md"]?.toString(Charsets.UTF_8).orEmpty()
