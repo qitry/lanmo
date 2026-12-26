@@ -511,7 +511,8 @@ internal fun EditorScreen(
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .fillMaxWidth()
-                                .padding(horizontal = 84.dp)
+                                // 左右留出返回按钮和右侧按钮组（预览 + 更多）的宽度，省略号不会被按钮盖住
+                                .padding(horizontal = if (expanded) 72.dp else 112.dp)
                                 .graphicsLayer { alpha = animatedTitleAlpha }
                                 .mochiBlurReveal({ animatedTitleAlpha }, blur = 6.dp),
                         )
