@@ -268,7 +268,7 @@ private fun FolderPage(folderName: String?, onPickFolder: () -> Unit) {
             MochiLucideIcon("folder-open", size = 40.dp, tint = cs.onPrimaryContainer)
         }
         Spacer(Modifier.height(24.dp))
-        Text("选择文稿文件夹", style = ts.titleLarge.emphasized(), color = cs.onSurface, textAlign = TextAlign.Center)
+        Text("选择文稿文件夹", style = ts.titleLarge.emphasized().copy(textAlign = TextAlign.Center), color = cs.onSurface)
         Spacer(Modifier.height(8.dp))
         Text(
             text = "蓝墨会列出文件夹里的 .md 文件。之后新建、编辑、重命名和删除都在这个文件夹里完成。",
