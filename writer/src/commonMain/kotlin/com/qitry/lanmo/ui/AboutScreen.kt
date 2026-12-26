@@ -47,16 +47,7 @@ internal fun AboutScreen(onBack: () -> Unit) {
             Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                Modifier.size(136.dp).clip(MochiRoundedRectangle(36.dp)).background(cs.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "墨",
-                    style = ts.largeTitle.copy(fontSize = 68.sp, lineHeight = 76.sp),
-                    color = cs.onPrimary,
-                )
-            }
+            LanMoLogo(Modifier.size(136.dp))
             Text(
                 text = "蓝墨",
                 style = ts.largeTitle,
@@ -123,6 +114,22 @@ internal fun AboutScreen(onBack: () -> Unit) {
             ) { openUrl("mailto:muse-pl2d@muse.ai") }
         }
 
+        MochiListSection(
+            header = "开放源代码",
+            footer = "蓝墨基于 Apache-2.0 许可开源，完整第三方许可见仓库的 THIRD_PARTY_NOTICES.md。",
+        ) {
+            AboutLinkRow("蓝墨源码", value = "qitry/lanmo", subtitle = "本项目 · Apache-2.0", icon = "code") {
+                openUrl("https://github.com/qitry/lanmo")
+            }
+            AboutSourceRow("Mochi Compose", "Apache-2.0 · 界面组件与主题")
+            AboutSourceRow("JetBrains Markdown", "Apache-2.0 · GFM 解析")
+            AboutSourceRow("Compose Multiplatform", "Apache-2.0 · 跨平台界面")
+            AboutSourceRow("Kotlin · Coroutines · Serialization", "Apache-2.0 · 语言与基础库")
+            AboutSourceRow("Lucide Icons", "ISC · 图标")
+            AboutSourceRow("Noto 字体", "SIL OFL 1.1 · 衬线与等宽字体")
+            AboutSourceRow("HarmonyOS Sans SC", "华为免费字体 · 默认字体")
+        }
+
         Text(
             text = "基于 Mochi Compose，遵循 Apache-2.0 许可",
             style = ts.footnote.copy(textAlign = TextAlign.Center),
@@ -157,6 +164,27 @@ private fun AboutLinkRow(
                 contentAlignment = Alignment.Center,
             ) {
                 MochiLucideIcon(icon, size = 20.dp, tint = cs.onSurface)
+            }
+        },
+    )
+}
+
+@Composable
+private fun AboutSourceRow(title: String, subtitle: String) {
+    val cs = MochiTheme.colorScheme
+    MochiListRow(
+        title = title,
+        subtitle = subtitle,
+        leadingStyle = MochiListLeadingStyle.Tile,
+        leading = {
+            Box(
+                Modifier
+                    .size(MochiListDefaults.LeadingSize)
+                    .clip(MochiRoundedRectangle(MochiListDefaults.LeadingCorner))
+                    .background(cs.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                MochiLucideIcon("file-text", size = 20.dp, tint = cs.onSurface)
             }
         },
     )

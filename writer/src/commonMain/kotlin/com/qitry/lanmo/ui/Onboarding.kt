@@ -216,16 +216,7 @@ private fun WelcomePage() {
     val cs = MochiTheme.colorScheme
     val ts = MochiTheme.textStyles
     CenteredPage {
-        Box(
-            Modifier.size(168.dp).clip(MochiRoundedRectangle(40.dp)).background(cs.primary),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "墨",
-                style = ts.largeTitle.copy(fontSize = 88.sp, lineHeight = 98.sp),
-                color = cs.onPrimary,
-            )
-        }
+        LanMoLogo(Modifier.size(168.dp))
         Spacer(Modifier.height(20.dp))
         HandwrittenHello(
             color = cs.primary,

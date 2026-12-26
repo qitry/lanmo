@@ -194,6 +194,20 @@ class LanMoScreenshotTest {
     }
 
     @Test
+    fun editorLineNumbersLight() {
+        capture(
+            "editor-line-numbers-light",
+            route = { "${EditorRoutePrefix}${it.pinnedId}" },
+            configure = { fixture ->
+                SettingsState(fixture.store).apply {
+                    update { it.copy(showLineNumbers = true, editorPadding = EditorPadding.Compact) }
+                    persist()
+                }
+            },
+        )
+    }
+
+    @Test
     fun nothingHomeLight() {
         capture(
             "nothing-home-light",

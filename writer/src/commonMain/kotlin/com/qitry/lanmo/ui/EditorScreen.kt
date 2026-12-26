@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -54,14 +55,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qitry.lanmo.DocumentRepository
@@ -373,9 +378,13 @@ internal fun EditorScreen(
                                     onBodyChange = { commitBody(it, coalesceMillis = 700) },
                                     titleStyle = titleStyle,
                                     bodyStyle = bodyStyle,
+                                    bodyFontSize = bodyFontSize,
                                     listState = editListState,
                                     topPadding = 20.dp,
                                     bottomPadding = 120.dp,
+                                    horizontalPadding = settings.editorPadding.horizontalDp.dp,
+                                    showDivider = settings.showDivider,
+                                    showLineNumbers = settings.showLineNumbers,
                                     onTitleSize = { editTitleHeightPx = it },
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -398,6 +407,14 @@ internal fun EditorScreen(
                                 }
                             }
                         }
+                        if (settings.showDivider) {
+                            Box(
+                                Modifier
+                                    .width(1.dp)
+                                    .fillMaxHeight()
+                                    .background(colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                            )
+                        }
                         PaperPane(Modifier.weight(1f).fillMaxHeight(), paperColor) {
                             PreviewPane(
                                 title = titleValue.text,
@@ -409,6 +426,8 @@ internal fun EditorScreen(
                                 listState = previewListState,
                                 topPadding = 20.dp,
                                 bottomPadding = 120.dp,
+                                horizontalPadding = settings.editorPadding.horizontalDp.dp,
+                                showDivider = settings.showDivider,
                                 onTitleSize = { previewTitleHeightPx = it },
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -425,6 +444,8 @@ internal fun EditorScreen(
                         listState = previewListState,
                         topPadding = topInset + barHeight + 12.dp,
                         bottomPadding = 36.dp,
+                        horizontalPadding = settings.editorPadding.horizontalDp.dp,
+                        showDivider = settings.showDivider,
                         onTitleSize = { previewTitleHeightPx = it },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -436,9 +457,13 @@ internal fun EditorScreen(
                         onBodyChange = { commitBody(it, coalesceMillis = 700) },
                         titleStyle = titleStyle,
                         bodyStyle = bodyStyle,
+                        bodyFontSize = bodyFontSize,
                         listState = editListState,
                         topPadding = topInset + barHeight + 12.dp,
                         bottomPadding = quickBarHeight + 150.dp,
+                        horizontalPadding = settings.editorPadding.horizontalDp.dp,
+                        showDivider = settings.showDivider,
+                        showLineNumbers = settings.showLineNumbers,
                         onTitleSize = { editTitleHeightPx = it },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -687,9 +712,13 @@ private fun EditorPane(
     onBodyChange: (TextFieldValue) -> Unit,
     titleStyle: TextStyle,
     bodyStyle: TextStyle,
+    bodyFontSize: TextUnit,
     listState: LazyListState,
     topPadding: Dp,
     bottomPadding: Dp,
+    horizontalPadding: Dp,
+    showDivider: Boolean,
+    showLineNumbers: Boolean,
     onTitleSize: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -697,7 +726,7 @@ private fun EditorPane(
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = topPadding, bottom = bottomPadding),
+        contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, top = topPadding, bottom = bottomPadding),
     ) {
         item(key = "title") {
             BasicTextField(
@@ -722,27 +751,104 @@ private fun EditorPane(
                 },
             )
         }
+        if (showDivider) {
+            item(key = "divider") {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .height(1.dp)
+                        .background(colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                )
+            }
+        }
         item(key = "body") {
-            Spacer(Modifier.height(12.dp))
-            BasicTextField(
-                value = bodyValue,
-                onValueChange = onBodyChange,
-                textStyle = bodyStyle,
-                cursorBrush = SolidColor(colorScheme.primary),
-                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 260.dp),
-                decorationBox = { innerTextField ->
-                    Box {
-                        if (bodyValue.text.isEmpty()) {
-                            Text(
-                                text = "开始写作…",
-                                style = bodyStyle,
-                                color = colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                            )
+            Spacer(Modifier.height(if (showDivider) 14.dp else 12.dp))
+            val field: @Composable (Modifier) -> Unit = { fieldModifier ->
+                BasicTextField(
+                    value = bodyValue,
+                    onValueChange = onBodyChange,
+                    textStyle = bodyStyle,
+                    cursorBrush = SolidColor(colorScheme.primary),
+                    modifier = fieldModifier.fillMaxWidth().defaultMinSize(minHeight = 260.dp),
+                    decorationBox = { innerTextField ->
+                        Box {
+                            if (bodyValue.text.isEmpty()) {
+                                Text(
+                                    text = "开始写作…",
+                                    style = bodyStyle,
+                                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                )
+                            }
+                            innerTextField()
                         }
-                        innerTextField()
+                    },
+                )
+            }
+            if (showLineNumbers) {
+                LineNumberedBody(
+                    text = bodyValue.text,
+                    bodyStyle = bodyStyle,
+                    bodyFontSize = bodyFontSize,
+                    field = field,
+                )
+            } else {
+                field(Modifier)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LineNumberedBody(
+    text: String,
+    bodyStyle: TextStyle,
+    bodyFontSize: TextUnit,
+    field: @Composable (Modifier) -> Unit,
+) {
+    val colorScheme = MochiTheme.colorScheme
+    val fonts = LocalWriterFonts.current
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val lineHeightDp = with(density) { bodyStyle.lineHeight.toDp() }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gutter = 34.dp
+        val textWidth = (maxWidth - gutter).coerceAtLeast(40.dp)
+        val lineCounts = remember(text, bodyStyle, textWidth) {
+            val widthPx = with(density) { textWidth.roundToPx() }.coerceAtLeast(1)
+            text.split('\n').map { line ->
+                runCatching {
+                    measurer.measure(
+                        text = AnnotatedString(line.ifEmpty { " " }),
+                        style = bodyStyle,
+                        constraints = Constraints(maxWidth = widthPx),
+                    ).lineCount.coerceAtLeast(1)
+                }.getOrDefault(1)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Column(
+                Modifier.width(gutter).padding(end = 8.dp),
+                horizontalAlignment = Alignment.End,
+            ) {
+                lineCounts.forEachIndexed { index, count ->
+                    Box(
+                        Modifier.height(lineHeightDp * count),
+                        contentAlignment = Alignment.TopEnd,
+                    ) {
+                        BasicText(
+                            text = "${index + 1}",
+                            style = bodyStyle.copy(
+                                fontFamily = fonts.mono,
+                                fontSize = (bodyFontSize.value * 0.72f).sp,
+                                lineHeight = lineHeightDp,
+                                color = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                            ),
+                        )
                     }
-                },
-            )
+                }
+            }
+            field(Modifier.weight(1f))
         }
     }
 }
@@ -758,6 +864,8 @@ private fun PreviewPane(
     listState: LazyListState,
     topPadding: Dp,
     bottomPadding: Dp,
+    horizontalPadding: Dp,
+    showDivider: Boolean,
     onTitleSize: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -780,7 +888,7 @@ private fun PreviewPane(
         LazyColumn(
             state = listState,
             modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = topPadding, bottom = bottomPadding),
+            contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, top = topPadding, bottom = bottomPadding),
         ) {
             item(key = "title") {
                 Text(
@@ -797,6 +905,17 @@ private fun PreviewPane(
                         style = MochiTheme.textStyles.footnote,
                         color = colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 18.dp),
+                    )
+                }
+            }
+            if (showDivider) {
+                item(key = "divider") {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 18.dp)
+                            .height(1.dp)
+                            .background(colorScheme.outlineVariant.copy(alpha = 0.6f)),
                     )
                 }
             }

@@ -32,6 +32,7 @@ import com.qitry.lanmo.DefaultToolbarActions
 import com.qitry.lanmo.Document
 import com.qitry.lanmo.DocumentRepository
 import com.qitry.lanmo.EditorFontSize
+import com.qitry.lanmo.EditorPadding
 import com.qitry.lanmo.FontChoice
 import com.qitry.lanmo.LanMoVersion
 import com.qitry.lanmo.LineSpacing
@@ -413,16 +414,7 @@ private fun SettingsMainScreen(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.size(64.dp).clip(MochiRoundedRectangle(18.dp)).background(cs.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "墨",
-                    style = ts.largeTitle.copy(fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold),
-                    color = cs.onPrimary,
-                )
-            }
+            LanMoLogo(Modifier.size(64.dp))
             Spacer(Modifier.width(14.dp))
             Column {
                 Text(
@@ -662,6 +654,7 @@ private fun EditorSettingsScreen(settingsState: SettingsState, onBack: () -> Uni
     val fontSizeOptions = remember { EditorFontSize.entries.map { it.label }.toImmutableList() }
     val fontOptions = remember { FontChoice.entries.map { it.label }.toImmutableList() }
     val lineSpacingOptions = remember { LineSpacing.entries.map { it.label }.toImmutableList() }
+    val editorPaddingOptions = remember { EditorPadding.entries.map { it.label }.toImmutableList() }
     val toolbarAll = remember { ToolbarAction.entries.toList() }
     val toolbarPresetOptions = remember { persistentListOf("常用功能", "自定义") }
     val selectedActions = settings.toolbarActions.toSet()
@@ -682,6 +675,32 @@ private fun EditorSettingsScreen(settingsState: SettingsState, onBack: () -> Uni
                 options = lineSpacingOptions,
                 selectedIndex = settings.lineSpacing.ordinal,
                 onSelect = { index -> update { it.copy(lineSpacing = LineSpacing.entries[index]) } },
+            )
+            MochiListPickerRow(
+                title = "编辑器内边距",
+                options = editorPaddingOptions,
+                selectedIndex = settings.editorPadding.ordinal,
+                onSelect = { index -> update { it.copy(editorPadding = EditorPadding.entries[index]) } },
+            )
+            MochiListRow(
+                title = "显示分割线",
+                subtitle = "标题下方与分栏中间显示细分割线",
+                trailing = {
+                    MochiSwitch(
+                        checked = settings.showDivider,
+                        onCheckedChange = { checked -> update { it.copy(showDivider = checked) } },
+                    )
+                },
+            )
+            MochiListRow(
+                title = "显示行号",
+                subtitle = "在编辑器正文左侧显示行号",
+                trailing = {
+                    MochiSwitch(
+                        checked = settings.showLineNumbers,
+                        onCheckedChange = { checked -> update { it.copy(showLineNumbers = checked) } },
+                    )
+                },
             )
             MochiListPickerRow(
                 title = "界面字体",

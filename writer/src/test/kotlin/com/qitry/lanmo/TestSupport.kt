@@ -126,7 +126,7 @@ flowchart LR
 
 private const val RichSample = """## 公式与图表
 
-行内公式 ${'$'}E = mc^2${'$'}，二次方程求根公式：
+行内公式 ${'$'}E = mc^2${'$'}，连续空格：`a   b    c`，二次方程求根公式：
 
 ${'$'}${'$'}
 x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}

@@ -33,6 +33,13 @@ internal enum class EditorFontSize(val label: String, val sizeSp: Float) {
 }
 
 @Serializable
+internal enum class EditorPadding(val label: String, val horizontalDp: Float) {
+    Compact("紧凑", 16f),
+    Standard("标准", 24f),
+    Relaxed("宽松", 36f),
+}
+
+@Serializable
 internal enum class LineSpacing(val label: String, val multiplier: Float) {
     Compact("紧凑", 1.5f),
     Standard("标准", 1.7f),
@@ -128,6 +135,9 @@ internal data class WriterSettings(
     val topBarEdge: TopBarEdge = TopBarEdge.TransparentBlur,
     val toolbarActions: List<ToolbarAction> = DefaultToolbarActions,
     val lineSpacing: LineSpacing = LineSpacing.Standard,
+    val editorPadding: EditorPadding = EditorPadding.Standard,
+    val showDivider: Boolean = true,
+    val showLineNumbers: Boolean = false,
     val showExcerpt: Boolean = true,
     val showWordCount: Boolean = true,
     val onboarded: Boolean = false,
