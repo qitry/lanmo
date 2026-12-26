@@ -364,19 +364,38 @@ internal fun EditorScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         PaperPane(Modifier.weight(1f).fillMaxHeight(), paperColor) {
-                            EditorPane(
-                                titleValue = titleValue,
-                                onTitleChange = ::commitTitle,
-                                bodyValue = bodyValue,
-                                onBodyChange = { commitBody(it, coalesceMillis = 700) },
-                                titleStyle = titleStyle,
-                                bodyStyle = bodyStyle,
-                                listState = editListState,
-                                topPadding = 20.dp,
-                                bottomPadding = 120.dp,
-                                onTitleSize = { editTitleHeightPx = it },
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            Box(Modifier.fillMaxSize()) {
+                                EditorPane(
+                                    titleValue = titleValue,
+                                    onTitleChange = ::commitTitle,
+                                    bodyValue = bodyValue,
+                                    onBodyChange = { commitBody(it, coalesceMillis = 700) },
+                                    titleStyle = titleStyle,
+                                    bodyStyle = bodyStyle,
+                                    listState = editListState,
+                                    topPadding = 20.dp,
+                                    bottomPadding = 120.dp,
+                                    onTitleSize = { editTitleHeightPx = it },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                // PC / 宽屏分栏模式：快捷栏放在左侧编辑器底部
+                                if (settings.toolbarActions.isNotEmpty()) {
+                                    CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
+                                        Column(
+                                            Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            StatusPill(statusLabel)
+                                            QuickBar(
+                                                actions = settings.toolbarActions,
+                                                selectedIndex = lastActionIndex,
+                                                onAction = { index -> runToolbarAction(index, settings.toolbarActions[index]) },
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                         PaperPane(Modifier.weight(1f).fillMaxHeight(), paperColor) {
                             PreviewPane(
@@ -530,26 +549,10 @@ internal fun EditorScreen(
                                 actions = settings.toolbarActions,
                                 selectedIndex = lastActionIndex,
                                 onAction = { index -> runToolbarAction(index, settings.toolbarActions[index]) },
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             )
                         }
                         Spacer(Modifier.height(6.dp))
-                    }
-                } else if (expanded && settings.toolbarActions.isNotEmpty()) {
-                    Column(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        QuickBar(
-                            actions = settings.toolbarActions,
-                            selectedIndex = lastActionIndex,
-                            onAction = { index -> runToolbarAction(index, settings.toolbarActions[index]) },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                        )
-                        Spacer(Modifier.height(4.dp))
                     }
                 }
             }
@@ -587,63 +590,49 @@ private fun QuickBar(
     onAction: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (actions.isEmpty()) return
+    // 一次最多显示 10 个功能，图标密度固定，不随功能数量变化
+    val shown = actions.take(10)
+    if (shown.isEmpty()) return
     val cs = MochiTheme.colorScheme
     val glass = MochiTheme.materials.bar
     val selectedBg = cs.secondaryContainer
     val selectedFg = cs.onSecondaryContainer
     val borderColor = cs.outlineVariant.copy(alpha = 0.8f)
     val shape = MochiCapsule
-    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val cell = 44.dp
-        val gap = 4.dp
-        val horizontalPad = 12.dp
-        val available = (maxWidth - horizontalPad * 2).coerceAtLeast(cell)
-        val maxPerRow = (((available + gap) / (cell + gap)).toInt()).coerceAtLeast(1)
-        val rowCount = (actions.size + maxPerRow - 1) / maxPerRow
-        val perRow = (actions.size + rowCount - 1) / rowCount
-        val container = Modifier
-            .shadow(10.dp, shape, clip = false)
-            .clip(shape)
-            .border(1.dp, borderColor, shape)
-            .then(if (glass == null) Modifier.background(cs.surfaceContainerHigh) else Modifier)
-        val content: @Composable () -> Unit = {
-            Column(
-                Modifier.padding(horizontal = horizontalPad, vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(gap),
-            ) {
-                var index = 0
-                while (index < actions.size) {
-                    val end = (index + perRow).coerceAtMost(actions.size)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(gap),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        for (i in index until end) {
-                            val action = actions[i]
-                            val selected = i == selectedIndex.coerceIn(0, actions.lastIndex)
-                            MochiIconButton(
-                                onClick = { onAction(i) },
-                                style = MochiButtonStyle.Text,
-                                size = cell,
-                                modifier = Modifier.then(
-                                    if (selected) Modifier.background(selectedBg, CircleShape) else Modifier,
-                                ),
-                            ) {
-                                MochiLucideIcon(
-                                    name = action.icon,
-                                    size = 20.dp,
-                                    tint = if (selected) selectedFg else cs.onSurfaceVariant,
-                                    contentDescription = action.label,
-                                )
-                            }
-                        }
-                    }
-                    index = end
+    val cell = 30.dp
+    val selected = selectedIndex.coerceIn(0, shown.lastIndex)
+    val container = Modifier
+        .shadow(8.dp, shape, clip = false)
+        .clip(shape)
+        .border(1.dp, borderColor, shape)
+        .then(if (glass == null) Modifier.background(cs.surfaceContainerHigh) else Modifier)
+    val content: @Composable () -> Unit = {
+        Row(
+            Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            shown.forEachIndexed { index, action ->
+                val isSelected = index == selected
+                MochiIconButton(
+                    onClick = { onAction(index) },
+                    style = MochiButtonStyle.Text,
+                    size = cell,
+                    modifier = Modifier.then(
+                        if (isSelected) Modifier.background(selectedBg, CircleShape) else Modifier,
+                    ),
+                ) {
+                    MochiLucideIcon(
+                        name = action.icon,
+                        size = 18.dp,
+                        tint = if (isSelected) selectedFg else cs.onSurfaceVariant,
+                        contentDescription = action.label,
+                    )
                 }
             }
         }
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
         if (glass != null) {
             Box(container) {
                 MochiGlassSurface(

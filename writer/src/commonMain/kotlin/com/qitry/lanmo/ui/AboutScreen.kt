@@ -116,7 +116,7 @@ internal fun AboutScreen(onBack: () -> Unit) {
             AboutLinkRow("GitHub", value = "qitry", icon = "code") { openUrl("https://github.com/qitry") }
             AboutLinkRow("邮箱", value = "lyl518@outlook.com", icon = "mail") { openUrl("mailto:lyl518@outlook.com") }
             AboutLinkRow(
-                title = "急事预约邮箱",
+                title = "合作预约",
                 value = null,
                 subtitle = "muse-pl2d@muse.ai",
                 icon = "mail",

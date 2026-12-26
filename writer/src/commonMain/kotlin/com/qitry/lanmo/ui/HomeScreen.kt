@@ -659,13 +659,9 @@ private fun EditorSettingsScreen(settingsState: SettingsState, onBack: () -> Uni
     val fontOptions = remember { FontChoice.entries.map { it.label }.toImmutableList() }
     val lineSpacingOptions = remember { LineSpacing.entries.map { it.label }.toImmutableList() }
     val toolbarAll = remember { ToolbarAction.entries.toList() }
-    val toolbarPresetOptions = remember { persistentListOf("常用功能", "全部功能", "自定义") }
+    val toolbarPresetOptions = remember { persistentListOf("常用功能", "自定义") }
     val selectedActions = settings.toolbarActions.toSet()
-    val presetIndex = when {
-        settings.toolbarActions == DefaultToolbarActions -> 0
-        selectedActions.size == toolbarAll.size -> 1
-        else -> 2
-    }
+    val presetIndex = if (settings.toolbarActions == DefaultToolbarActions) 0 else 1
     MochiCompactTitleScaffold(
         title = "编辑器设置",
         navigationIcon = { MochiBackButton(onClick = onBack) },
@@ -698,18 +694,14 @@ private fun EditorSettingsScreen(settingsState: SettingsState, onBack: () -> Uni
         }
         MochiListSection(
             header = "编辑器快捷栏",
-            footer = "选择编辑页底部快捷栏显示的操作，默认是常用功能；功能增多时快捷栏向上展开成多行，图标大小保持不变。",
+            footer = "选择编辑页底部快捷栏显示的操作，默认是常用功能；一次最多显示 10 个功能，图标大小保持不变。",
         ) {
             MochiListPickerRow(
                 title = "快捷栏预设",
                 options = toolbarPresetOptions,
                 selectedIndex = presetIndex,
                 onSelect = { index ->
-                    when (index) {
-                        0 -> update { it.copy(toolbarActions = DefaultToolbarActions) }
-                        1 -> update { it.copy(toolbarActions = toolbarAll) }
-                        else -> Unit
-                    }
+                    if (index == 0) update { it.copy(toolbarActions = DefaultToolbarActions) }
                 },
             )
             toolbarAll.forEach { action ->
@@ -717,12 +709,18 @@ private fun EditorSettingsScreen(settingsState: SettingsState, onBack: () -> Uni
                     title = action.label,
                     leading = { MochiLucideIcon(action.icon, size = 20.dp) },
                     trailing = {
+                        val checked = action in selectedActions
                         MochiSwitch(
-                            checked = action in selectedActions,
-                            onCheckedChange = { checked ->
+                            checked = checked,
+                            enabled = checked || selectedActions.size < 10,
+                            onCheckedChange = { value ->
                                 update { current ->
-                                    val next = if (checked) {
-                                        (current.toolbarActions + action).distinct().sortedBy { it.ordinal }
+                                    val next = if (value) {
+                                        if (current.toolbarActions.size >= 10 && action !in current.toolbarActions) {
+                                            current.toolbarActions
+                                        } else {
+                                            (current.toolbarActions + action).distinct().sortedBy { it.ordinal }
+                                        }
                                     } else {
                                         current.toolbarActions.filterNot { it == action }
                                     }
