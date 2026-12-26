@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -262,6 +263,7 @@ public fun MochiLazyLargeTitleScaffold(
     barHeight: Dp = MochiTitleBarDefaults.Height,
     contentSpacing: Dp = MochiListDefaults.SectionSpacing,
     onRefresh: (suspend () -> Unit)? = null,
+    titleActions: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val currentContent by rememberUpdatedState(content)
@@ -278,6 +280,7 @@ public fun MochiLazyLargeTitleScaffold(
         barHeight = barHeight,
         contentSpacing = contentSpacing,
         onRefresh = onRefresh,
+        titleActions = titleActions,
         body = { b -> LazyBody(listState, b, currentContent) },
     )
 }
@@ -691,6 +694,7 @@ private fun MochiTitleScaffold(
     contentSpacing: Dp,
     onRefresh: (suspend () -> Unit)?,
     modifier: Modifier = Modifier,
+    titleActions: (@Composable () -> Unit)? = null,
     body: TitleBody,
 ) {
     val largeTitle = requestLargeTitle && !MochiDefaults.isCompactHeight()
@@ -868,6 +872,7 @@ private fun MochiTitleScaffold(
                 refresh,
                 titleVisible,
                 overscroll,
+                titleActions,
             ) {
                 if (!hasHeader) {
                     null
@@ -881,6 +886,7 @@ private fun MochiTitleScaffold(
                             refresh = refresh,
                             titleVisible = titleVisible,
                             overscroll = overscroll,
+                            titleActions = titleActions,
                             onHeaderHeight = { headerPx = it },
                             onTitleHeight = { titlePx = it },
                         )
@@ -955,6 +961,7 @@ private fun TitleHeader(
     refresh: MochiRefreshState,
     titleVisible: () -> Float,
     overscroll: MochiOverscrollEffect,
+    titleActions: (@Composable () -> Unit)? = null,
     onHeaderHeight: (Int) -> Unit,
     onTitleHeight: (Int) -> Unit,
 ) {
@@ -972,34 +979,43 @@ private fun TitleHeader(
             val largeTitleStyle = MochiTheme.textStyles.largeTitle
             val layoutDirection = LocalLayoutDirection.current
             val titleBlurRadius = remember(titleVisible) { { mochiRevealBlur(titleVisible(), 4.dp) } }
-            Text(
-                title,
-                style = largeTitleStyle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                minFontScale = 0.7f,
-                // 不额外缩进：大标题和下面卡片、搜索栏的外边在同一条竖线上；光学左偏移合并进同一层 graphicsLayer 避免堆叠硬件层
-                modifier = Modifier
-                    .onSizeChanged { onTitleHeight(it.height) }
-                    .graphicsLayer {
-                        // 往上滚进顶栏下面时模糊淡出（和顶栏小标题的模糊淡入交接），跟着滚动位置走
-                        val vis = titleVisible()
-                        mochiBlurAlpha(vis, mochiRevealBlur(vis, 4.dp))
-                        val rtl = layoutDirection == LayoutDirection.Rtl
-                        if (largeTitleStyle.fontSize.isSpecified) {
-                            val shift = largeTitleStyle.fontSize.toPx() * LargeTitleOpticalLeadingEm
-                            translationX = if (rtl) shift else -shift
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    title,
+                    style = largeTitleStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    minFontScale = 0.7f,
+                    // 不额外缩进：大标题和下面卡片、搜索栏的外边在同一条竖线上；光学左偏移合并进同一层 graphicsLayer 避免堆叠硬件层
+                    modifier = Modifier
+                        .weight(1f)
+                        .onSizeChanged { onTitleHeight(it.height) }
+                        .graphicsLayer {
+                            // 往上滚进顶栏下面时模糊淡出（和顶栏小标题的模糊淡入交接），跟着滚动位置走
+                            val vis = titleVisible()
+                            mochiBlurAlpha(vis, mochiRevealBlur(vis, 4.dp))
+                            val rtl = layoutDirection == LayoutDirection.Rtl
+                            if (largeTitleStyle.fontSize.isSpecified) {
+                                val shift = largeTitleStyle.fontSize.toPx() * LargeTitleOpticalLeadingEm
+                                translationX = if (rtl) shift else -shift
+                            }
+                            // 往下拉：以起始边为原点放大，最多 1.12 倍
+                            val pull = overscroll.offset.y.coerceAtLeast(0f)
+                            val s = 1f + (pull / 160.dp.toPx()).coerceAtMost(1f) * 0.12f
+                            scaleX = s
+                            scaleY = s
+                            transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 1f)
                         }
-                        // 往下拉：以起始边为原点放大，最多 1.12 倍
-                        val pull = overscroll.offset.y.coerceAtLeast(0f)
-                        val s = 1f + (pull / 160.dp.toPx()).coerceAtMost(1f) * 0.12f
-                        scaleX = s
-                        scaleY = s
-                        transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 1f)
-                    }
-                    // 模糊结果缓存着：跟着滚动、下拉放大时不重新模糊
-                    .mochiBlur(radius = titleBlurRadius),
-            )
+                        // 模糊结果缓存着：跟着滚动、下拉放大时不重新模糊
+                        .mochiBlur(radius = titleBlurRadius),
+                )
+                if (titleActions != null) {
+                    Box(Modifier.mochiBlurReveal(titleVisible)) { titleActions() }
+                }
+            }
             if (subtitle != null) {
                 MochiBlurText(
                     subtitle,

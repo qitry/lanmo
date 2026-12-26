@@ -187,7 +187,7 @@ private val BleedDarkenLight = floatArrayOf(1f, 0f)
 /**
  * 网页版 recipe(style, dark, h)：[h] 是玻璃组里最小那块的短边（pt）
  */
-internal fun liquidRecipe(style: MochiGlassStyle, dark: Boolean, h: Float, thick: Float = 1f): LiquidRecipe {
+internal fun liquidRecipe(style: MochiGlassStyle, dark: Boolean, h: Float, thick: Float = 1f, blurScale: Float = 1f): LiquidRecipe {
     val regular = regularRecipe(dark, h)
     if (style == MochiGlassStyle.Frosted) {
         val ft = frostedThickFactor(h, thick)
@@ -228,17 +228,28 @@ internal fun liquidRecipe(style: MochiGlassStyle, dark: Boolean, h: Float, thick
         if (t >= 1f) return regular.copy(blurPt = 16f, face = face)
         return regular.copy(blurPt = 8f + 8f * t, face = FloatArray(12) { regular.face[it] + (face[it] - regular.face[it]) * t })
     }
-    return regular
+    return regular.scaledBlur(blurScale)
+}
+
+/** 按模糊强度倍数缩放配方里与模糊相关的半径。 */
+internal fun LiquidRecipe.scaledBlur(scale: Float): LiquidRecipe {
+    val k = scale.coerceIn(0f, 3f)
+    if (k == 1f) return this
+    return copy(
+        blurPt = blurPt * k,
+        bleedBlurPt = bleedBlurPt * k,
+        bfRadiusPt = bfRadiusPt * k,
+    )
 }
 
 /**
  * 连续深浅插值版配方：[darkAmount] ∈ 0..1（0 = 浅色玻璃，1 = 深色玻璃）。
  * 两端（≤ 0.001 或 ≥ 0.999）直接复用布尔版配方，静止态零额外数组分配；过渡段对所有深浅差异项平滑线性混合。
  */
-internal fun liquidRecipe(style: MochiGlassStyle, darkAmount: Float, h: Float, thick: Float = 1f): LiquidRecipe {
+internal fun liquidRecipe(style: MochiGlassStyle, darkAmount: Float, h: Float, thick: Float = 1f, blurScale: Float = 1f): LiquidRecipe {
     val d = darkAmount.coerceIn(0f, 1f)
-    if (d <= 0.001f) return liquidRecipe(style, dark = false, h = h, thick = thick)
-    if (d >= 0.999f) return liquidRecipe(style, dark = true, h = h, thick = thick)
+    if (d <= 0.001f) return liquidRecipe(style, dark = false, h = h, thick = thick, blurScale = blurScale)
+    if (d >= 0.999f) return liquidRecipe(style, dark = true, h = h, thick = thick, blurScale = blurScale)
     val a0 = ((h - 64f) / 120f).coerceIn(0f, 0.8f)
     val full = h > 64f
     val frosted = style == MochiGlassStyle.Frosted
@@ -317,7 +328,7 @@ internal fun liquidRecipe(style: MochiGlassStyle, darkAmount: Float, h: Float, t
         kfBias = if (frosted) 0f else -0.25f,
         highlight = 1f,
         darkAmount = d,
-    )
+    ).scaledBlur(blurScale)
 }
 
 private fun regularRecipe(dark: Boolean, h: Float): LiquidRecipe {

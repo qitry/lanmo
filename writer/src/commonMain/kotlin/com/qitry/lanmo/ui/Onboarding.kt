@@ -151,7 +151,9 @@ internal fun OnboardingFlow(
             pageCount = pageCount,
             position = { pager.value },
             onPageSelect = { step = it },
-            modifier = Modifier.align(Alignment.CenterHorizontally),
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .graphicsLayer { alpha = if (step == 0) 0f else 1f },
         )
         Spacer(Modifier.height(12.dp))
         MochiButton(
@@ -214,18 +216,27 @@ private fun WelcomePage() {
     val ts = MochiTheme.textStyles
     CenteredPage {
         Box(
-            Modifier.size(112.dp).clip(MochiRoundedRectangle(28.dp)).background(cs.primary),
+            Modifier.size(168.dp).clip(MochiRoundedRectangle(40.dp)).background(cs.primary),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = "墨",
-                style = ts.largeTitle.copy(fontSize = 58.sp, lineHeight = 64.sp),
+                style = ts.largeTitle.copy(fontSize = 88.sp, lineHeight = 98.sp),
                 color = cs.onPrimary,
             )
         }
-        Spacer(Modifier.height(28.dp))
-        Text("欢迎使用蓝墨", style = ts.largeTitle, color = cs.onSurface)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(20.dp))
+        HandwrittenHello(
+            color = cs.primary,
+            modifier = Modifier.fillMaxWidth().height(96.dp),
+        )
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = "欢迎使用蓝墨",
+            style = ts.titleLarge.emphasized(),
+            color = cs.onSurface,
+        )
+        Spacer(Modifier.height(8.dp))
         Text(
             text = if (supportsFolderMode) {
                 "本地 Markdown 写作。\n文稿以 .md 文件保存在你选择的文件夹里。"
@@ -235,23 +246,6 @@ private fun WelcomePage() {
             style = ts.bodyLarge.copy(textAlign = TextAlign.Center),
             color = cs.onSurfaceVariant,
         )
-        Spacer(Modifier.height(28.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            FeatureLine("pencil", "Markdown 编辑与实时预览")
-            FeatureLine("code", "代码块高亮与一键复制")
-            FeatureLine("archive", "一键备份全部文稿")
-        }
-    }
-}
-
-@Composable
-private fun FeatureLine(icon: String, text: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        MochiLucideIcon(icon, size = 20.dp, tint = MochiTheme.colorScheme.primary)
-        Text(text, style = MochiTheme.textStyles.body, color = MochiTheme.colorScheme.onSurface)
     }
 }
 
@@ -339,19 +333,6 @@ private fun AppearancePage(
                     style = settings.palette.toPaletteStyle(),
                 )
             }
-        }
-        Spacer(Modifier.height(20.dp))
-        MochiListSection {
-            MochiListRow(
-                title = "衬线体标题",
-                subtitle = "标题使用衬线字体",
-                trailing = {
-                    MochiSwitch(
-                        checked = settings.serifTitles,
-                        onCheckedChange = { checked -> onUpdate { it.copy(serifTitles = checked) } },
-                    )
-                },
-            )
         }
         Spacer(Modifier.height(12.dp))
     }

@@ -55,6 +55,7 @@ kotlin {
                 implementation("org.jetbrains.compose.ui:ui-backhandler:${libs.versions.composeMultiplatform.get()}")
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.kotlinx.collections.immutable)
+                implementation(libs.jetbrains.markdown)
             }
         }
     }

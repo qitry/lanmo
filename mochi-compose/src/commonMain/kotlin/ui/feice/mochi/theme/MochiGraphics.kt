@@ -37,6 +37,9 @@ public object MochiGraphics {
     /** 当前的图形效果档位。 */
     public var level: MochiGraphicsLevel by mutableStateOf(MochiGraphicsLevel.High)
 
+    /** 液态玻璃的模糊强度倍数，范围 0f 到 3f，默认 1f。0f 关闭玻璃内部的模糊。 */
+    public var glassBlurScale: Float by mutableStateOf(1f)
+
     /** 当前设备是否支持模糊，需要 Android 10 或以上。 */
     public val blur: Boolean
         get() = supportsBlur

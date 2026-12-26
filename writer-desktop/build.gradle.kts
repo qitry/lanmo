@@ -34,6 +34,7 @@ dependencies {
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.collections.immutable)
+    implementation(libs.jetbrains.markdown)
     implementation("org.jetbrains.compose.components:components-resources:${libs.versions.composeMultiplatform.get()}")
     implementation("org.jetbrains.compose.ui:ui-backhandler:${libs.versions.composeMultiplatform.get()}")
     testImplementation(libs.junit)

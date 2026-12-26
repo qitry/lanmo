@@ -33,11 +33,46 @@ internal enum class EditorFontSize(val label: String, val sizeSp: Float) {
 }
 
 @Serializable
-internal enum class EditorFont(val label: String) {
-    Sans("无衬线"),
+internal enum class FontChoice(val label: String) {
+    Harmony("鸿蒙黑体"),
+    System("系统字体"),
     Serif("衬线"),
     Mono("等宽"),
 }
+
+/** 编辑器底部快捷栏可以放置的操作，默认显示常用功能。 */
+@Serializable
+internal enum class ToolbarAction(val label: String, val icon: String) {
+    Undo("撤销", "undo-2"),
+    Redo("重做", "redo-2"),
+    Heading("标题", "heading-2"),
+    Bold("粗体", "bold"),
+    Italic("斜体", "italic"),
+    Strikethrough("删除线", "strikethrough"),
+    Quote("引用", "quote"),
+    BulletList("无序列表", "list"),
+    OrderedList("有序列表", "list-ordered"),
+    TaskList("任务列表", "list-checks"),
+    Code("行内代码", "code"),
+    CodeBlock("代码块", "file-code"),
+    Link("链接", "link"),
+    Image("图片", "image"),
+    Table("表格", "table"),
+    Divider("分隔线", "minus"),
+}
+
+internal val DefaultToolbarActions: List<ToolbarAction> = listOf(
+    ToolbarAction.Undo,
+    ToolbarAction.Redo,
+    ToolbarAction.Heading,
+    ToolbarAction.Bold,
+    ToolbarAction.Italic,
+    ToolbarAction.Quote,
+    ToolbarAction.BulletList,
+    ToolbarAction.OrderedList,
+    ToolbarAction.Code,
+    ToolbarAction.Link,
+)
 
 @Serializable
 internal enum class ThemeStyle { Mochi, Ios }
@@ -54,6 +89,7 @@ internal enum class PaletteChoice(val label: String) {
 
 @Serializable
 internal enum class TopBarEdge(val label: String) {
+    TransparentBlur("透明模糊"),
     Frosted("毛玻璃"),
     GradientBlur("渐变模糊"),
     SolidFade("实色渐隐"),
@@ -71,17 +107,19 @@ internal data class WriterSettings(
     val appearance: Appearance = Appearance.System,
     val monet: Boolean = false,
     val fontSize: EditorFontSize = EditorFontSize.Standard,
-    val editorFont: EditorFont = EditorFont.Sans,
+    val uiFontChoice: FontChoice = FontChoice.Harmony,
+    val editorFontChoice: FontChoice = FontChoice.Harmony,
     val themeStyle: ThemeStyle = ThemeStyle.Mochi,
     val nothingPalette: Boolean = false,
     val keyColorArgb: Int = DefaultKeyColorArgb,
     val palette: PaletteChoice = PaletteChoice.Tonal,
     val contrastLevel: Float = 0f,
     val pureBlackDark: Boolean = false,
-    val serifTitles: Boolean = true,
     val glass: Boolean = false,
     val frostedGlass: Boolean = false,
-    val topBarEdge: TopBarEdge = TopBarEdge.Frosted,
+    val glassBlur: Float = 1f,
+    val topBarEdge: TopBarEdge = TopBarEdge.TransparentBlur,
+    val toolbarActions: List<ToolbarAction> = DefaultToolbarActions,
     val onboarded: Boolean = false,
     val folderReference: String = "",
 ) {
@@ -98,10 +136,10 @@ internal fun WriterSettings.withDefaultTheme(): WriterSettings = copy(
     palette = PaletteChoice.Tonal,
     contrastLevel = 0f,
     pureBlackDark = false,
-    serifTitles = true,
     glass = false,
     frostedGlass = false,
-    topBarEdge = TopBarEdge.Frosted,
+    glassBlur = 1f,
+    topBarEdge = TopBarEdge.TransparentBlur,
 )
 
 internal fun newDocumentId(timestamp: Long): String {

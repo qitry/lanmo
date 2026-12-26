@@ -8,9 +8,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,18 +20,65 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import java.io.File
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal val supportsWallpaperColors: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 internal val supportsFolderMode: Boolean = true
 
-internal val writerSans: FontFamily = FontFamily.Default
-internal val writerSerif: FontFamily = FontFamily.Serif
-internal val writerMono: FontFamily = FontFamily.Monospace
+internal fun decodeImageBytes(bytes: ByteArray): ImageBitmap? =
+    runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
+
+@Composable
+internal fun rememberWriterFonts(): WriterFonts {
+    val assets = LocalContext.current.assets
+    return remember(assets) {
+        val harmony = FontFamily(
+            Font(path = "fonts/harmonyos_regular.ttf", assetManager = assets, weight = FontWeight.Normal),
+            Font(path = "fonts/harmonyos_bold.ttf", assetManager = assets, weight = FontWeight.Bold),
+        )
+        WriterFonts(
+            harmony = harmony,
+            system = FontFamily.Default,
+            serif = FontFamily.Serif,
+            mono = FontFamily.Monospace,
+        )
+    }
+}
+
+@Composable
+internal fun rememberMarkdownFilePicker(onPicked: (String?, String?) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val owner = LocalActivityResultRegistryOwner.current ?: return remember { {} }
+    val currentOnPicked by rememberUpdatedState(onPicked)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            currentOnPicked(null, null)
+        } else {
+            val result = runCatching {
+                val name = runCatching {
+                    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    }
+                }.getOrNull() ?: uri.lastPathSegment ?: "导入文稿.md"
+                val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+                name to text
+            }.getOrNull()
+            if (result != null) currentOnPicked(result.first, result.second) else currentOnPicked(null, null)
+        }
+    }
+    return remember(launcher) { { launcher.launch(arrayOf("*/*")) } }
+}
 
 private var lanMoAppContext: Context? = null
 
@@ -93,6 +142,27 @@ private class AndroidWriterPlatform(private val context: Context) : WriterPlatfo
         clipboard.setPrimaryClip(ClipData.newPlainText("蓝墨", text))
         true
     }.getOrDefault(false)
+
+    override suspend fun fetchBytes(url: String): ByteArray? = withContext(Dispatchers.IO) {
+        runCatching {
+            when {
+                url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true) -> {
+                    val connection = URL(url).openConnection()
+                    connection.connectTimeout = 8000
+                    connection.readTimeout = 12000
+                    connection.getInputStream().use { it.readBytes() }
+                }
+
+                url.startsWith("content://") -> {
+                    context.contentResolver.openInputStream(Uri.parse(url))?.use { it.readBytes() }
+                }
+
+                url.startsWith("file://") -> File(Uri.parse(url).path ?: return@runCatching null).takeIf { it.isFile }?.readBytes()
+
+                else -> null
+            }
+        }.getOrNull()
+    }
 
     override fun exportMarkdown(fileName: String, content: String): ExportResult = runCatching {
         val send = Intent(Intent.ACTION_SEND).apply {
@@ -203,4 +273,31 @@ private class AndroidFolderStore(
         stream.use { it.write(bytes) }
         true
     }.getOrDefault(false)
+
+    override fun readBytes(relativePath: String): ByteArray? = runCatching {
+        val segments = relativePath.replace('\\', '/').split('/').filter { it.isNotEmpty() && it != "." }
+        if (segments.isEmpty() || segments.any { it == ".." }) return null
+        var parentId = treeDocumentId
+        var documentId: String? = null
+        for (segment in segments) {
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+            val projection = arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            )
+            var found: String? = null
+            resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(1) == segment) {
+                        found = cursor.getString(0)
+                        break
+                    }
+                }
+            }
+            if (found == null) return null
+            documentId = found
+            parentId = found!!
+        }
+        resolver.openInputStream(documentUri(documentId!!))?.use { it.readBytes() }
+    }.getOrNull()
 }

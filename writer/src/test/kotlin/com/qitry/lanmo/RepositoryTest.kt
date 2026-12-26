@@ -28,10 +28,13 @@ class RepositoryTest {
         assertEquals(ThemeStyle.Mochi, settings.themeStyle)
         assertEquals(PaletteChoice.Tonal, settings.palette)
         assertEquals(DefaultKeyColorArgb, settings.keyColorArgb)
-        assertEquals(EditorFont.Sans, settings.editorFont)
+        assertEquals(FontChoice.Harmony, settings.uiFontChoice)
+        assertEquals(FontChoice.Harmony, settings.editorFontChoice)
         assertEquals(EditorFontSize.Standard, settings.fontSize)
-        assertTrue(settings.serifTitles)
         assertFalse(settings.glass)
+        assertEquals(1f, settings.glassBlur)
+        assertEquals(TopBarEdge.TransparentBlur, settings.topBarEdge)
+        assertEquals(DefaultToolbarActions, settings.toolbarActions)
         assertFalse(settings.onboarded)
     }
 
@@ -83,17 +86,19 @@ class RepositoryTest {
                 appearance = Appearance.Dark,
                 monet = true,
                 fontSize = EditorFontSize.Large,
-                editorFont = EditorFont.Serif,
+                uiFontChoice = FontChoice.Serif,
+                editorFontChoice = FontChoice.Mono,
                 themeStyle = ThemeStyle.Ios,
                 nothingPalette = true,
                 keyColorArgb = 0xFFB33A3A.toInt(),
                 palette = PaletteChoice.Vibrant,
                 contrastLevel = 0.4f,
                 pureBlackDark = true,
-                serifTitles = false,
                 glass = true,
                 frostedGlass = true,
+                glassBlur = 0.6f,
                 topBarEdge = TopBarEdge.GradientBlur,
+                toolbarActions = listOf(ToolbarAction.Bold, ToolbarAction.Table),
                 onboarded = true,
                 folderReference = "/tmp/notes",
             )
@@ -104,17 +109,19 @@ class RepositoryTest {
         assertEquals(Appearance.Dark, reloaded.appearance)
         assertTrue(reloaded.monet)
         assertEquals(EditorFontSize.Large, reloaded.fontSize)
-        assertEquals(EditorFont.Serif, reloaded.editorFont)
+        assertEquals(FontChoice.Serif, reloaded.uiFontChoice)
+        assertEquals(FontChoice.Mono, reloaded.editorFontChoice)
         assertEquals(ThemeStyle.Ios, reloaded.themeStyle)
         assertTrue(reloaded.nothingPalette)
         assertEquals(0xFFB33A3A.toInt(), reloaded.keyColorArgb)
         assertEquals(PaletteChoice.Vibrant, reloaded.palette)
         assertEquals(0.4f, reloaded.contrastLevel)
         assertTrue(reloaded.pureBlackDark)
-        assertFalse(reloaded.serifTitles)
         assertTrue(reloaded.glass)
         assertTrue(reloaded.frostedGlass)
+        assertEquals(0.6f, reloaded.glassBlur)
         assertEquals(TopBarEdge.GradientBlur, reloaded.topBarEdge)
+        assertEquals(listOf(ToolbarAction.Bold, ToolbarAction.Table), reloaded.toolbarActions)
         assertTrue(reloaded.onboarded)
         assertEquals("/tmp/notes", reloaded.folderReference)
     }
@@ -130,12 +137,14 @@ class RepositoryTest {
             palette = PaletteChoice.Vibrant,
             contrastLevel = 0.6f,
             pureBlackDark = true,
-            serifTitles = false,
             glass = true,
             frostedGlass = true,
+            glassBlur = 1.6f,
             topBarEdge = TopBarEdge.SolidFade,
+            toolbarActions = listOf(ToolbarAction.Heading, ToolbarAction.TaskList),
             fontSize = EditorFontSize.ExtraLarge,
-            editorFont = EditorFont.Mono,
+            uiFontChoice = FontChoice.Serif,
+            editorFontChoice = FontChoice.Mono,
             onboarded = true,
         )
         val reset = settings.withDefaultTheme()
@@ -147,13 +156,15 @@ class RepositoryTest {
         assertEquals(PaletteChoice.Tonal, reset.palette)
         assertEquals(0f, reset.contrastLevel)
         assertFalse(reset.pureBlackDark)
-        assertTrue(reset.serifTitles)
         assertFalse(reset.glass)
         assertFalse(reset.frostedGlass)
-        assertEquals(TopBarEdge.Frosted, reset.topBarEdge)
+        assertEquals(1f, reset.glassBlur)
+        assertEquals(TopBarEdge.TransparentBlur, reset.topBarEdge)
         // 写作设置与引导状态保留
         assertEquals(EditorFontSize.ExtraLarge, reset.fontSize)
-        assertEquals(EditorFont.Mono, reset.editorFont)
+        assertEquals(FontChoice.Serif, reset.uiFontChoice)
+        assertEquals(FontChoice.Mono, reset.editorFontChoice)
+        assertEquals(listOf(ToolbarAction.Heading, ToolbarAction.TaskList), reset.toolbarActions)
         assertTrue(reset.onboarded)
     }
 
@@ -240,6 +251,32 @@ class RepositoryTest {
 
         assertTrue(repo.writeBackupFile("蓝墨备份-test.zip", bytes))
         assertTrue(folder.backups.containsKey("蓝墨备份-test.zip"))
+    }
+
+    @Test
+    fun importMarkdownAddsDocumentWithUniqueTitle() {
+        val repo = repository()
+        val imported = repo.importMarkdown("外部笔记.md", "导入的正文")
+        assertNotNull(imported)
+        assertEquals("外部笔记", imported!!.title)
+        assertEquals("导入的正文", imported.body)
+        assertEquals(imported.id, repo.documents.first().id)
+        val second = repo.importMarkdown("外部笔记.md", "第二份")
+        assertEquals("外部笔记 2", second!!.title)
+        assertEquals("第二份", second.body)
+    }
+
+    @Test
+    fun folderModeImportWritesMarkdownFile() {
+        val folder = MemoryFolderStore(clock = { clock })
+        folder.create("已有.md", "已有内容")
+        val repo = DocumentRepository(store, folder = folder, now = { clock })
+        val imported = repo.importMarkdown("已有.md", "导入内容")
+        assertNotNull(imported)
+        assertEquals("已有 2", imported!!.title)
+        assertEquals("已有 2.md", imported.id)
+        assertEquals("导入内容", folder.contentOf("已有 2.md"))
+        assertEquals(2, repo.documents.size)
     }
 
     @Test

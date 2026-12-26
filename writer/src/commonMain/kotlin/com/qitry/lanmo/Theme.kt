@@ -7,8 +7,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import ui.feice.mochi.ios.iosColorScheme
 import ui.feice.mochi.ios.iosControlPalette
 import ui.feice.mochi.nothing.nothingColorScheme
@@ -20,6 +22,7 @@ import ui.feice.mochi.theme.MochiControlPalette
 import ui.feice.mochi.theme.MochiGlass
 import ui.feice.mochi.theme.MochiGlassDefaults
 import ui.feice.mochi.theme.MochiGlassStyle
+import ui.feice.mochi.theme.MochiGraphics
 import ui.feice.mochi.theme.MochiMaterials
 import ui.feice.mochi.theme.MochiScrollEdge
 import ui.feice.mochi.theme.MochiTextStyles
@@ -35,41 +38,41 @@ import ui.feice.mochi.theme.mochiGlassMaterials
 /** 蓝墨的默认种子色：静态蓝色生成蓝白配色，不读取系统壁纸色。 */
 internal val LanMoBlue = Color(DefaultKeyColorArgb)
 
-internal const val LanMoVersion = "1.0.0"
+internal const val LanMoVersion = "1.2.0"
 
 /**
- * 应用字阶：大标题和阅读标题默认用衬线，界面文字用无衬线。
- * 桌面端与网页端自带 Noto 字体，安卓端使用系统字体。
+ * 应用字阶：界面文字统一使用用户选择的界面字体，默认是鸿蒙黑体。
  */
-internal fun lanMoTextStyles(serifTitles: Boolean): MochiTextStyles = with(defaultTextStyles()) {
-    val display = if (serifTitles) writerSerif else writerSans
+internal fun lanMoTextStyles(fonts: WriterFonts, choice: FontChoice): MochiTextStyles = with(defaultTextStyles()) {
+    val family = fonts.familyFor(choice)
     copy(
-        displayLarge = displayLarge.copy(fontFamily = display),
-        displayMedium = displayMedium.copy(fontFamily = display),
-        displaySmall = displaySmall.copy(fontFamily = display),
-        headlineLarge = headlineLarge.copy(fontFamily = display),
-        headlineMedium = headlineMedium.copy(fontFamily = display),
-        headlineSmall = headlineSmall.copy(fontFamily = display),
-        titleLarge = titleLarge.copy(fontFamily = display),
-        largeTitle = largeTitle.copy(fontFamily = display),
-        titleMedium = titleMedium.copy(fontFamily = writerSans),
-        titleSmall = titleSmall.copy(fontFamily = writerSans),
-        bodyLarge = bodyLarge.copy(fontFamily = writerSans),
-        bodyMedium = bodyMedium.copy(fontFamily = writerSans),
-        bodySmall = bodySmall.copy(fontFamily = writerSans),
-        labelLarge = labelLarge.copy(fontFamily = writerSans),
-        labelMedium = labelMedium.copy(fontFamily = writerSans),
-        labelSmall = labelSmall.copy(fontFamily = writerSans),
-        navTitle = navTitle.copy(fontFamily = writerSans),
-        body = body.copy(fontFamily = writerSans),
-        subhead = subhead.copy(fontFamily = writerSans),
-        footnote = footnote.copy(fontFamily = writerSans),
+        displayLarge = displayLarge.copy(fontFamily = family),
+        displayMedium = displayMedium.copy(fontFamily = family),
+        displaySmall = displaySmall.copy(fontFamily = family),
+        headlineLarge = headlineLarge.copy(fontFamily = family),
+        headlineMedium = headlineMedium.copy(fontFamily = family),
+        headlineSmall = headlineSmall.copy(fontFamily = family),
+        titleLarge = titleLarge.copy(fontFamily = family),
+        largeTitle = largeTitle.copy(fontFamily = family),
+        titleMedium = titleMedium.copy(fontFamily = family),
+        titleSmall = titleSmall.copy(fontFamily = family),
+        bodyLarge = bodyLarge.copy(fontFamily = family),
+        bodyMedium = bodyMedium.copy(fontFamily = family),
+        bodySmall = bodySmall.copy(fontFamily = family),
+        labelLarge = labelLarge.copy(fontFamily = family),
+        labelMedium = labelMedium.copy(fontFamily = family),
+        labelSmall = labelSmall.copy(fontFamily = family),
+        navTitle = navTitle.copy(fontFamily = family),
+        body = body.copy(fontFamily = family),
+        subhead = subhead.copy(fontFamily = family),
+        footnote = footnote.copy(fontFamily = family),
     )
 }
 
 @Composable
 internal fun LanMoTheme(settings: WriterSettings, content: @Composable () -> Unit) {
     val systemDark = isSystemInDarkTheme()
+    val fonts = rememberWriterFonts()
     val controller = remember {
         ThemeController(
             colorSchemeMode = settings.colorSchemeMode(),
@@ -108,9 +111,26 @@ internal fun LanMoTheme(settings: WriterSettings, content: @Composable () -> Uni
             else -> null
         }
     }
-    val textStyles = remember(settings.serifTitles) { lanMoTextStyles(settings.serifTitles) }
-    val materials = remember(settings.glass, settings.frostedGlass, settings.topBarEdge) {
-        val edge = MochiScrollEdge.of(settings.topBarEdge.toTopBarStyle())
+    val textStyles = remember(fonts, settings.uiFontChoice) { lanMoTextStyles(fonts, settings.uiFontChoice) }
+    val blurScale = settings.glassBlur.coerceIn(0f, 3f)
+    SideEffect { MochiGraphics.glassBlurScale = blurScale }
+    val materials = remember(settings.glass, settings.frostedGlass, settings.topBarEdge, blurScale) {
+        val edge = when (settings.topBarEdge) {
+            // 纯透明模糊：只要从上到下逐渐减弱的模糊，不叠加任何底色
+            TopBarEdge.TransparentBlur -> MochiScrollEdge(
+                blur = 20.dp * blurScale,
+                fill = 0f,
+                fillDark = 0f,
+                style = MochiTopBarStyle.GradientBlur,
+                extent = 24.dp,
+                softness = 28.dp,
+                inset = 1.dp,
+                softnessBottom = 28.dp,
+                insetBottom = (-1).dp,
+            )
+
+            else -> MochiScrollEdge.of(settings.topBarEdge.toTopBarStyle()).let { it.copy(blur = it.blur * blurScale) }
+        }
         if (!settings.glass) {
             MochiMaterials(scrollEdge = edge)
         } else {
@@ -122,7 +142,10 @@ internal fun LanMoTheme(settings: WriterSettings, content: @Composable () -> Uni
             mochiGlassMaterials(glass, scrollEdge = edge)
         }
     }
-    CompositionLocalProvider(LocalMochiControlPalette provides controlPalette) {
+    CompositionLocalProvider(
+        LocalMochiControlPalette provides controlPalette,
+        LocalWriterFonts provides fonts,
+    ) {
         MochiTheme(
             colors = colors,
             textStyles = textStyles,
@@ -162,6 +185,7 @@ internal fun PaletteChoice.toPaletteStyle(): PaletteStyle = when (this) {
 }
 
 internal fun TopBarEdge.toTopBarStyle(): MochiTopBarStyle = when (this) {
+    TopBarEdge.TransparentBlur -> MochiTopBarStyle.GradientBlur
     TopBarEdge.Frosted -> MochiTopBarStyle.Frosted
     TopBarEdge.GradientBlur -> MochiTopBarStyle.GradientBlur
     TopBarEdge.SolidFade -> MochiTopBarStyle.SolidFade

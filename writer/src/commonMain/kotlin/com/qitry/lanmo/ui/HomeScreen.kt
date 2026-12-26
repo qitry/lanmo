@@ -20,12 +20,14 @@ import androidx.compose.ui.unit.dp
 import com.qitry.lanmo.Appearance
 import com.qitry.lanmo.Document
 import com.qitry.lanmo.DocumentRepository
-import com.qitry.lanmo.EditorFont
+import com.qitry.lanmo.DefaultToolbarActions
 import com.qitry.lanmo.EditorFontSize
+import com.qitry.lanmo.FontChoice
 import com.qitry.lanmo.LanMoVersion
 import com.qitry.lanmo.PaletteChoice
 import com.qitry.lanmo.SettingsState
 import com.qitry.lanmo.ThemeStyle
+import com.qitry.lanmo.ToolbarAction
 import com.qitry.lanmo.TopBarEdge
 import com.qitry.lanmo.WriterSettings
 import com.qitry.lanmo.formatUpdatedTime
@@ -33,6 +35,7 @@ import com.qitry.lanmo.markdownExcerpt
 import com.qitry.lanmo.nowMillis
 import com.qitry.lanmo.supportsFolderMode
 import com.qitry.lanmo.supportsWallpaperColors
+import com.qitry.lanmo.rememberMarkdownFilePicker
 import com.qitry.lanmo.toPaletteStyle
 import kotlin.math.roundToInt
 import kotlinx.collections.immutable.persistentListOf
@@ -139,11 +142,22 @@ private fun LibraryTab(
     } else {
         null
     }
+    val pickMarkdown = rememberMarkdownFilePicker { name, content ->
+        if (name != null && content != null) {
+            val imported = repository.importMarkdown(name, content)
+            if (imported != null) {
+                repository.persistDocuments()
+                toast.show("已导入「${imported.displayTitle}」")
+            } else {
+                toast.show("导入失败")
+            }
+        }
+    }
 
     MochiLazyLargeTitleScaffold(
         title = "文稿",
         subtitle = repository.folderName?.let { "文件夹：$it" },
-        actions = {
+        titleActions = {
             MochiBarGroup(navId = "library.actions") {
                 MochiBarGroupItem(
                     onClick = onBackup,
@@ -151,6 +165,13 @@ private fun LibraryTab(
                     contentKey = "archive",
                 ) {
                     MochiLucideIcon("archive", contentDescription = "备份全部文稿")
+                }
+                MochiBarGroupItem(
+                    onClick = pickMarkdown,
+                    navId = "library.import",
+                    contentKey = "import",
+                ) {
+                    MochiLucideIcon("file-down", contentDescription = "导入 Markdown")
                 }
                 MochiBarGroupItem(
                     onClick = createDocument,
@@ -336,7 +357,9 @@ private fun SettingsTab(
         if (supportsWallpaperColors) persistentListOf("跟随系统", "浅色", "深色", "系统取色") else persistentListOf("跟随系统", "浅色", "深色")
     }
     val fontSizeOptions = remember { EditorFontSize.entries.map { it.label }.toImmutableList() }
-    val fontOptions = remember { EditorFont.entries.map { it.label }.toImmutableList() }
+    val fontOptions = remember { FontChoice.entries.map { it.label }.toImmutableList() }
+    val toolbarAll = remember { ToolbarAction.entries.toList() }
+    val toolbarPresetOptions = remember { persistentListOf("常用功能", "全部功能", "自定义") }
     val paletteOptions = remember { PaletteChoice.entries.map { it.label }.toImmutableList() }
     val topBarOptions = remember { TopBarEdge.entries.map { it.label }.toImmutableList() }
     val glassOptions = remember { persistentListOf("折射", "毛玻璃") }
@@ -381,16 +404,6 @@ private fun SettingsTab(
                     },
                 )
             }
-            MochiListRow(
-                title = "衬线体标题",
-                subtitle = "标题使用衬线字体",
-                trailing = {
-                    MochiSwitch(
-                        checked = settings.serifTitles,
-                        onCheckedChange = { checked -> update { it.copy(serifTitles = checked) } },
-                    )
-                },
-            )
         }
 
         val colorModeIndex = if (settings.monet && supportsWallpaperColors) 3 else settings.appearance.ordinal
@@ -477,6 +490,14 @@ private fun SettingsTab(
                     onSelect = { index -> update { it.copy(frostedGlass = index == 1) } },
                 )
             }
+            MochiListSliderRow(
+                value = settings.glassBlur,
+                onValueChange = { value -> update { it.copy(glassBlur = value) } },
+                title = "模糊度",
+                valueText = "${(settings.glassBlur * 100).roundToInt()}%",
+                valueRange = 0f..2f,
+                supportingText = "同时作用于顶栏模糊与液态玻璃，0 为关闭模糊。",
+            )
             MochiListPickerRow(
                 title = "顶栏样式",
                 options = topBarOptions,
@@ -493,10 +514,66 @@ private fun SettingsTab(
                 onSelect = { index -> update { it.copy(fontSize = EditorFontSize.entries[index]) } },
             )
             MochiListPickerRow(
-                title = "编辑器字体",
+                title = "界面字体",
                 options = fontOptions,
-                selectedIndex = settings.editorFont.ordinal,
-                onSelect = { index -> update { it.copy(editorFont = EditorFont.entries[index]) } },
+                selectedIndex = settings.uiFontChoice.ordinal,
+                onSelect = { index -> update { it.copy(uiFontChoice = FontChoice.entries[index]) } },
+            )
+            MochiListPickerRow(
+                title = "编辑器与预览字体",
+                options = fontOptions,
+                selectedIndex = settings.editorFontChoice.ordinal,
+                onSelect = { index -> update { it.copy(editorFontChoice = FontChoice.entries[index]) } },
+            )
+        }
+
+        val selectedActions = settings.toolbarActions.toSet()
+        val presetIndex = when {
+            settings.toolbarActions == DefaultToolbarActions -> 0
+            selectedActions.size == toolbarAll.size -> 1
+            else -> 2
+        }
+        MochiListSection(
+            header = "编辑器快捷栏",
+            footer = "选择编辑页底部快捷栏显示的操作，默认是常用功能。",
+        ) {
+            MochiListPickerRow(
+                title = "快捷栏预设",
+                options = toolbarPresetOptions,
+                selectedIndex = presetIndex,
+                onSelect = { index ->
+                    when (index) {
+                        0 -> update { it.copy(toolbarActions = DefaultToolbarActions) }
+                        1 -> update { it.copy(toolbarActions = toolbarAll) }
+                        else -> Unit
+                    }
+                },
+            )
+            toolbarAll.forEach { action ->
+                MochiListRow(
+                    title = action.label,
+                    leading = { MochiLucideIcon(action.icon, size = 20.dp) },
+                    trailing = {
+                        MochiSwitch(
+                            checked = action in selectedActions,
+                            onCheckedChange = { checked ->
+                                update { current ->
+                                    val next = if (checked) {
+                                        (current.toolbarActions + action).distinct().sortedBy { it.ordinal }
+                                    } else {
+                                        current.toolbarActions.filterNot { it == action }
+                                    }
+                                    current.copy(toolbarActions = next)
+                                }
+                            },
+                        )
+                    },
+                )
+            }
+            MochiListRow(
+                title = "恢复默认快捷栏",
+                chevron = true,
+                onClick = { update { it.copy(toolbarActions = DefaultToolbarActions) } },
             )
         }
 

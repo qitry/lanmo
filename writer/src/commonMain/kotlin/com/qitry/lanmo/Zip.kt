@@ -132,3 +132,31 @@ internal fun encodeBase64(bytes: ByteArray): String {
     }
     return out.toString()
 }
+
+/** 标准 Base64 解码，忽略空白，非法字符时返回 null。 */
+internal fun decodeBase64(text: String): ByteArray? {
+    val clean = text.filterNot { it.isWhitespace() }
+    if (clean.length % 4 == 1) return null
+    val out = ByteArray(clean.length / 4 * 3 + 2)
+    var outLen = 0
+    var buffer = 0
+    var bits = 0
+    for (char in clean) {
+        val value = when (char) {
+            in 'A'..'Z' -> char - 'A'
+            in 'a'..'z' -> char - 'a' + 26
+            in '0'..'9' -> char - '0' + 52
+            '+', '-' -> 62
+            '/', '_' -> 63
+            '=' -> break
+            else -> return null
+        }
+        buffer = (buffer shl 6) or value
+        bits += 6
+        if (bits >= 8) {
+            bits -= 8
+            out[outLen++] = ((buffer shr bits) and 0xFF).toByte()
+        }
+    }
+    return out.copyOf(outLen)
+}

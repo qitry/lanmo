@@ -68,6 +68,7 @@ import ui.feice.mochi.navigation.LocalMochiTabPageShown
 import ui.feice.mochi.navigation.MochiNavEntry
 import ui.feice.mochi.navigation.MochiNavigator
 import ui.feice.mochi.theme.MochiGlassStyle
+import ui.feice.mochi.theme.MochiGraphics
 import ui.feice.mochi.utils.HostView
 import ui.feice.mochi.utils.PlatformBackdropRaster
 import ui.feice.mochi.utils.PlatformPyramidBaker
@@ -319,11 +320,13 @@ private class LiquidGlassNode(
     private var lastRecipeDarkAmount = Float.NaN
     private var lastRecipeHMin = Float.NaN
     private var lastRecipeThick = Float.NaN
+    private var lastRecipeBlurScale = Float.NaN
     private var cachedRecipe: LiquidRecipe? = null
 
     private var lastHoldRecipeStyle: MochiGlassStyle? = null
     private var lastHoldRecipeDark = false
     private var lastHoldRecipeHMin = Float.NaN
+    private var lastHoldRecipeBlurScale = Float.NaN
     private var cachedHoldTargetRecipe: LiquidRecipe? = null
 
     private var canvas: GraphicsLayer? = null
@@ -2138,33 +2141,38 @@ private class LiquidGlassNode(
             else -> darkAmount
         }
         val prev = cachedRecipe
+        val blurScale = MochiGraphics.glassBlurScale
         if (
             prev != null &&
             style == lastRecipeStyle &&
             d == lastRecipeDarkAmount &&
             hMin == lastRecipeHMin &&
-            thick == lastRecipeThick
+            thick == lastRecipeThick &&
+            blurScale == lastRecipeBlurScale
         ) {
             return prev
         }
-        return liquidRecipe(style, d, hMin, thick).also {
+        return liquidRecipe(style, d, hMin, thick, blurScale).also {
             lastRecipeStyle = style
             lastRecipeDarkAmount = d
             lastRecipeHMin = hMin
             lastRecipeThick = thick
+            lastRecipeBlurScale = blurScale
             cachedRecipe = it
         }
     }
 
     private fun obtainHoldTargetRecipe(style: MochiGlassStyle, dark: Boolean, hMin: Float): LiquidRecipe {
         val prev = cachedHoldTargetRecipe
-        if (prev != null && style == lastHoldRecipeStyle && dark == lastHoldRecipeDark && hMin == lastHoldRecipeHMin) {
+        val blurScale = MochiGraphics.glassBlurScale
+        if (prev != null && style == lastHoldRecipeStyle && dark == lastHoldRecipeDark && hMin == lastHoldRecipeHMin && blurScale == lastHoldRecipeBlurScale) {
             return prev
         }
-        return liquidRecipe(style, dark, hMin, 1f).also {
+        return liquidRecipe(style, dark, hMin, 1f, blurScale).also {
             lastHoldRecipeStyle = style
             lastHoldRecipeDark = dark
             lastHoldRecipeHMin = hMin
+            lastHoldRecipeBlurScale = blurScale
             cachedHoldTargetRecipe = it
         }
     }

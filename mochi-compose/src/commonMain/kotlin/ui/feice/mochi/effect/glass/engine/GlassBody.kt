@@ -599,7 +599,7 @@ private object Api31LegacyGlassFilter {
 }
 
 /** 玻璃画到自己边界外多远（投影、环形阴影），见 [ui.feice.mochi.effect.glass.mochiGlassOverflow] */
-internal fun MochiGlass.outlineReach(dark: Boolean, shortSide: Float = 44f): Dp = liquidRecipe(style, dark, shortSide).reach.dp
+internal fun MochiGlass.outlineReach(dark: Boolean, shortSide: Float = 44f): Dp = liquidRecipe(style, dark, shortSide, blurScale = MochiGraphics.glassBlurScale).reach.dp
 
 private class FixedOutlineShape(private val fixedOutline: Outline) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = fixedOutline

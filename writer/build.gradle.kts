@@ -78,6 +78,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.collections.immutable)
+    implementation(libs.jetbrains.markdown)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

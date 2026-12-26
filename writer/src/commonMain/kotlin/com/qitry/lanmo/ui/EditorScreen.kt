@@ -4,7 +4,6 @@
 package com.qitry.lanmo.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,26 +12,31 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,16 +48,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qitry.lanmo.DocumentRepository
-import com.qitry.lanmo.EditorFont
 import com.qitry.lanmo.EditorHistory
 import com.qitry.lanmo.ExportResult
+import com.qitry.lanmo.FolderStore
+import com.qitry.lanmo.LocalWriterFonts
 import com.qitry.lanmo.MarkdownAction
 import com.qitry.lanmo.RenameResult
 import com.qitry.lanmo.SettingsState
+import com.qitry.lanmo.ToolbarAction
 import com.qitry.lanmo.WriterPlatform
 import com.qitry.lanmo.WriterSettings
 import com.qitry.lanmo.applyMarkdownAction
@@ -61,17 +69,14 @@ import com.qitry.lanmo.exportFileName
 import com.qitry.lanmo.markdownDocumentText
 import com.qitry.lanmo.nowMillis
 import com.qitry.lanmo.wordCountLabel
-import com.qitry.lanmo.writerMono
-import com.qitry.lanmo.writerSans
-import com.qitry.lanmo.writerSerif
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.Dispatchers
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupDropdownItem
 import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.MochiBarIconDropdown
+import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiDialog
@@ -79,16 +84,18 @@ import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiItem
+import ui.feice.mochi.basic.MochiTabBar
+import ui.feice.mochi.basic.MochiTabBarDefaults
+import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.basic.MochiToastState
 import ui.feice.mochi.basic.Text
-import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.rememberMochiBarBackdrop
+import ui.feice.mochi.effect.mask.mochiScrollEdgeBlur
 import ui.feice.mochi.icons.MochiLucideIcon
-import ui.feice.mochi.markdown.MochiMarkdownDefaults
-import ui.feice.mochi.markdown.MochiMarkdownDocument
-import ui.feice.mochi.markdown.mochiMarkdown
-import ui.feice.mochi.markdown.parseMochiMarkdown
 import ui.feice.mochi.navigation.MochiBackButton
-import ui.feice.mochi.navigation.MochiTitleBar
+import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
@@ -120,6 +127,7 @@ internal fun EditorScreen(
     var previewMode by rememberSaveable(documentId) { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var lastActionIndex by rememberSaveable { mutableStateOf(0) }
 
     val settings = settingsState.value
     val fileMode = repository.isFileMode
@@ -168,6 +176,27 @@ internal fun EditorScreen(
     }
     fun format(action: MarkdownAction) {
         commitBody(applyMarkdownAction(bodyValue, action), coalesceMillis = 0)
+    }
+    fun runToolbarAction(index: Int, action: ToolbarAction) {
+        lastActionIndex = index
+        when (action) {
+            ToolbarAction.Undo -> undo()
+            ToolbarAction.Redo -> redo()
+            ToolbarAction.Heading -> format(MarkdownAction.Heading)
+            ToolbarAction.Bold -> format(MarkdownAction.Bold)
+            ToolbarAction.Italic -> format(MarkdownAction.Italic)
+            ToolbarAction.Strikethrough -> format(MarkdownAction.Strikethrough)
+            ToolbarAction.Quote -> format(MarkdownAction.Quote)
+            ToolbarAction.BulletList -> format(MarkdownAction.BulletList)
+            ToolbarAction.OrderedList -> format(MarkdownAction.OrderedList)
+            ToolbarAction.TaskList -> format(MarkdownAction.TaskList)
+            ToolbarAction.Code -> format(MarkdownAction.Code)
+            ToolbarAction.CodeBlock -> format(MarkdownAction.CodeBlock)
+            ToolbarAction.Link -> format(MarkdownAction.Link)
+            ToolbarAction.Image -> format(MarkdownAction.Image)
+            ToolbarAction.Table -> format(MarkdownAction.Table)
+            ToolbarAction.Divider -> format(MarkdownAction.Divider)
+        }
     }
 
     // 文件模式：正文停手 350ms 后写入文件。
@@ -262,15 +291,10 @@ internal fun EditorScreen(
         }
     }
 
+    val fonts = LocalWriterFonts.current
     val baseBodyStyle = MochiTheme.textStyles.body
     val baseTitleStyle = MochiTheme.textStyles.largeTitle
-    val bodyFontFamily = remember(settings.editorFont) {
-        when (settings.editorFont) {
-            EditorFont.Sans -> writerSans
-            EditorFont.Serif -> writerSerif
-            EditorFont.Mono -> writerMono
-        }
-    }
+    val bodyFontFamily = remember(fonts, settings.editorFontChoice) { fonts.familyFor(settings.editorFontChoice) }
     val bodyFontSize = settings.fontSize.sizeSp.sp
     val bodyStyle = remember(baseBodyStyle, bodyFontFamily, bodyFontSize, colorScheme.onSurface) {
         baseBodyStyle.copy(
@@ -281,8 +305,11 @@ internal fun EditorScreen(
             color = colorScheme.onSurface,
         )
     }
-    val titleStyle = remember(baseTitleStyle, colorScheme.onSurface) {
-        baseTitleStyle.copy(color = colorScheme.onSurface)
+    val previewBodyStyle = remember(bodyStyle) {
+        bodyStyle.copy(lineHeight = (bodyFontSize.value * 1.65f).sp)
+    }
+    val titleStyle = remember(baseTitleStyle, colorScheme.onSurface, bodyFontFamily) {
+        baseTitleStyle.copy(color = colorScheme.onSurface, fontFamily = bodyFontFamily)
     }
 
     val currentDocument = repository.document(currentId)
@@ -295,14 +322,112 @@ internal fun EditorScreen(
         else -> "已保存"
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(groupedBackground)) {
-        val expanded = maxWidth >= 840.dp
+    val editListState = rememberLazyListState()
+    val previewListState = rememberLazyListState()
+    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val barHeight = 50.dp
+    val quickBarHeight = 68.dp
+    val toolbarItems = remember(settings.toolbarActions) {
+        settings.toolbarActions.map { action ->
+            MochiTabItem(
+                label = action.label,
+                icon = { tint -> MochiLucideIcon(action.icon, tint = tint, contentDescription = action.label) },
+            )
+        }.toImmutableList()
+    }
 
-        Column(Modifier.fillMaxSize()) {
-            MochiTitleBar(
-                title = titleValue.text.trim().ifEmpty { "无标题" },
-                navigationIcon = { MochiBackButton(history = { "文稿" }) },
-                actions = {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val expanded = maxWidth >= 840.dp
+        val contentBackground = if (expanded) groupedBackground else paperColor
+        val backdrop = rememberMochiBarBackdrop(contentBackground)
+        val activeList = if (!expanded && previewMode) previewListState else editListState
+        val edgeProgress = MochiScrollEdgeDefaults.progress(activeList)
+
+        Box(Modifier.fillMaxSize().background(contentBackground)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .mochiBackdropSource(backdrop)
+                    .mochiScrollEdgeBlur(topInset + barHeight, edgeProgress),
+            ) {
+                if (expanded) {
+                    Row(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(top = topInset + barHeight + 6.dp, start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        PaperPane(Modifier.weight(1f).fillMaxHeight(), paperColor) {
+                            EditorPane(
+                                titleValue = titleValue,
+                                onTitleChange = ::commitTitle,
+                                bodyValue = bodyValue,
+                                onBodyChange = { commitBody(it, coalesceMillis = 700) },
+                                titleStyle = titleStyle,
+                                bodyStyle = bodyStyle,
+                                listState = editListState,
+                                topPadding = 20.dp,
+                                bottomPadding = 120.dp,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        PaperPane(Modifier.weight(1f).fillMaxHeight(), paperColor) {
+                            PreviewPane(
+                                title = titleValue.text,
+                                body = bodyValue.text,
+                                settings = settings,
+                                platform = platform,
+                                toast = toast,
+                                folder = repository.storeFolder,
+                                listState = previewListState,
+                                topPadding = 20.dp,
+                                bottomPadding = 120.dp,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                } else if (previewMode) {
+                    PreviewPane(
+                        title = titleValue.text,
+                        body = bodyValue.text,
+                        settings = settings,
+                        platform = platform,
+                        toast = toast,
+                        folder = repository.storeFolder,
+                        listState = previewListState,
+                        topPadding = topInset + barHeight + 12.dp,
+                        bottomPadding = 36.dp,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    EditorPane(
+                        titleValue = titleValue,
+                        onTitleChange = ::commitTitle,
+                        bodyValue = bodyValue,
+                        onBodyChange = { commitBody(it, coalesceMillis = 700) },
+                        titleStyle = titleStyle,
+                        bodyStyle = bodyStyle,
+                        listState = editListState,
+                        topPadding = topInset + barHeight + 12.dp,
+                        bottomPadding = quickBarHeight + 64.dp,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            // 悬浮的顶栏按钮：不画实色底，背后内容由全局顶栏样式（默认纯透明渐进模糊）处理
+            CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
+                Row(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .height(barHeight)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MochiBackButton(history = { "文稿" }, onClick = onBack)
+                    Spacer(Modifier.weight(1f))
                     if (expanded) {
                         MochiBarIconDropdown(
                             expanded = menuOpen,
@@ -338,78 +463,47 @@ internal fun EditorScreen(
                             }
                         }
                     }
-                },
-                background = groupedBackground,
-            )
-
-            if (expanded) {
-                Row(
-                    Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    PaperPane(Modifier.weight(1f).fillMaxHeight(), paperColor) {
-                        EditorPane(
-                            titleValue = titleValue,
-                            onTitleChange = ::commitTitle,
-                            bodyValue = bodyValue,
-                            onBodyChange = { commitBody(it, coalesceMillis = 700) },
-                            titleStyle = titleStyle,
-                            bodyStyle = bodyStyle,
-                            canUndo = canUndo,
-                            canRedo = canRedo,
-                            onUndo = ::undo,
-                            onRedo = ::redo,
-                            onFormat = ::format,
-                            statusLabel = statusLabel,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                    PaperPane(Modifier.weight(1f).fillMaxHeight(), paperColor) {
-                        PreviewPane(
-                            title = titleValue.text,
-                            body = bodyValue.text,
-                            settings = settings,
-                            platform = platform,
-                            toast = toast,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
                 }
-            } else {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(paperColor)
-                        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
-                ) {
-                    if (previewMode) {
-                        PreviewPane(
-                            title = titleValue.text,
-                            body = bodyValue.text,
-                            settings = settings,
-                            platform = platform,
-                            toast = toast,
-                            modifier = Modifier.fillMaxSize(),
+
+                // 底部快捷栏：与首页底栏同一个 MochiTabBar 组件，操作项由设置决定
+                if (!expanded && !previewMode) {
+                    Column(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        StatusPill(statusLabel)
+                        if (toolbarItems.isNotEmpty()) {
+                            MochiTabBar(
+                                selectedIndex = lastActionIndex.coerceIn(0, toolbarItems.lastIndex),
+                                onSelect = { index -> runToolbarAction(index, settings.toolbarActions[index]) },
+                                items = toolbarItems,
+                                behavior = MochiTabBarDefaults.iconOnlyBehavior(height = 52.dp, itemWidth = 46.dp),
+                                windowInsets = WindowInsets(0, 0, 0, 0),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                    }
+                } else if (expanded && toolbarItems.isNotEmpty()) {
+                    Column(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        MochiTabBar(
+                            selectedIndex = lastActionIndex.coerceIn(0, toolbarItems.lastIndex),
+                            onSelect = { index -> runToolbarAction(index, settings.toolbarActions[index]) },
+                            items = toolbarItems,
+                            behavior = MochiTabBarDefaults.iconOnlyBehavior(height = 52.dp, itemWidth = 46.dp),
+                            windowInsets = WindowInsets(0, 0, 0, 0),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         )
-                    } else {
-                        EditorPane(
-                            titleValue = titleValue,
-                            onTitleChange = ::commitTitle,
-                            bodyValue = bodyValue,
-                            onBodyChange = { commitBody(it, coalesceMillis = 700) },
-                            titleStyle = titleStyle,
-                            bodyStyle = bodyStyle,
-                            canUndo = canUndo,
-                            canRedo = canRedo,
-                            onUndo = ::undo,
-                            onRedo = ::redo,
-                            onFormat = ::format,
-                            statusLabel = statusLabel,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                        Spacer(Modifier.height(4.dp))
                     }
                 }
             }
@@ -441,6 +535,27 @@ internal fun EditorScreen(
 }
 
 @Composable
+private fun StatusPill(statusLabel: String) {
+    val colorScheme = MochiTheme.colorScheme
+    Row(
+        Modifier
+            .padding(top = 4.dp)
+            .clip(RoundedCornerShape(50))
+            .background(colorScheme.surfaceContainerLow.copy(alpha = 0.92f))
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        MochiLucideIcon("circle-check", size = 12.dp, tint = colorScheme.onSurfaceVariant)
+        Text(
+            text = statusLabel,
+            style = MochiTheme.textStyles.footnote,
+            color = colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 private fun PaperPane(modifier: Modifier, color: Color, content: @Composable () -> Unit) {
     Box(modifier.clip(MochiRoundedRectangle(28.dp)).background(color)) {
         content()
@@ -455,24 +570,25 @@ private fun EditorPane(
     onBodyChange: (TextFieldValue) -> Unit,
     titleStyle: TextStyle,
     bodyStyle: TextStyle,
-    canUndo: Boolean,
-    canRedo: Boolean,
-    onUndo: () -> Unit,
-    onRedo: () -> Unit,
-    onFormat: (MarkdownAction) -> Unit,
-    statusLabel: String,
+    listState: LazyListState,
+    topPadding: Dp,
+    bottomPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MochiTheme.colorScheme
-    Column(modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
+    LazyColumn(
+        state = listState,
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = topPadding, bottom = bottomPadding),
+    ) {
+        item(key = "title") {
             BasicTextField(
                 value = titleValue,
                 onValueChange = onTitleChange,
                 textStyle = titleStyle,
                 singleLine = true,
                 cursorBrush = SolidColor(colorScheme.primary),
-                modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+                modifier = Modifier.fillMaxWidth(),
                 decorationBox = { innerTextField ->
                     Box {
                         if (titleValue.text.isEmpty()) {
@@ -487,13 +603,15 @@ private fun EditorPane(
                     }
                 },
             )
+        }
+        item(key = "body") {
             Spacer(Modifier.height(12.dp))
             BasicTextField(
                 value = bodyValue,
                 onValueChange = onBodyChange,
                 textStyle = bodyStyle,
                 cursorBrush = SolidColor(colorScheme.primary),
-                modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 8.dp),
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 260.dp),
                 decorationBox = { innerTextField ->
                     Box {
                         if (bodyValue.text.isEmpty()) {
@@ -508,108 +626,7 @@ private fun EditorPane(
                 },
             )
         }
-        EditorStatusRow(text = bodyValue.text, statusLabel = statusLabel)
-        EditorToolbar(
-            canUndo = canUndo,
-            canRedo = canRedo,
-            onUndo = onUndo,
-            onRedo = onRedo,
-            onFormat = onFormat,
-        )
     }
-}
-
-@Composable
-private fun EditorStatusRow(text: String, statusLabel: String) {
-    val colorScheme = MochiTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = wordCountLabel(text),
-            style = MochiTheme.textStyles.footnote,
-            color = colorScheme.onSurfaceVariant,
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            MochiLucideIcon("circle-check", size = 14.dp, tint = colorScheme.onSurfaceVariant)
-            Text(
-                text = statusLabel,
-                style = MochiTheme.textStyles.footnote,
-                color = colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun EditorToolbar(
-    canUndo: Boolean,
-    canRedo: Boolean,
-    onUndo: () -> Unit,
-    onRedo: () -> Unit,
-    onFormat: (MarkdownAction) -> Unit,
-) {
-    val colorScheme = MochiTheme.colorScheme
-    val scrollState = rememberScrollState()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colorScheme.surfaceContainerLow)
-            .mochiScrollFadeMask(scrollState, vertical = false)
-            .horizontalScroll(scrollState)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        ToolbarButton("undo-2", "撤销", enabled = canUndo, onClick = onUndo)
-        ToolbarButton("redo-2", "重做", enabled = canRedo, onClick = onRedo)
-        ToolbarDivider()
-        ToolbarButton("heading-2", "标题", onClick = { onFormat(MarkdownAction.Heading) })
-        ToolbarButton("bold", "粗体", onClick = { onFormat(MarkdownAction.Bold) })
-        ToolbarButton("italic", "斜体", onClick = { onFormat(MarkdownAction.Italic) })
-        ToolbarButton("quote", "引用", onClick = { onFormat(MarkdownAction.Quote) })
-        ToolbarButton("list", "无序列表", onClick = { onFormat(MarkdownAction.BulletList) })
-        ToolbarButton("list-ordered", "有序列表", onClick = { onFormat(MarkdownAction.OrderedList) })
-        ToolbarButton("code", "行内代码", onClick = { onFormat(MarkdownAction.Code) })
-        ToolbarButton("link", "链接", onClick = { onFormat(MarkdownAction.Link) })
-    }
-}
-
-@Composable
-private fun ToolbarButton(
-    icon: String,
-    label: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    val colors = MochiButtonDefaults.colors(MochiButtonStyle.Text)
-        .copy(content = MochiTheme.colorScheme.onSurfaceVariant)
-    MochiIconButton(
-        onClick = onClick,
-        enabled = enabled,
-        style = MochiButtonStyle.Text,
-        colors = colors,
-        size = 44.dp,
-    ) {
-        MochiLucideIcon(icon, size = 20.dp, contentDescription = label)
-    }
-}
-
-@Composable
-private fun ToolbarDivider() {
-    Spacer(Modifier.width(4.dp))
-    Box(
-        Modifier
-            .width(1.dp)
-            .height(20.dp)
-            .background(MochiTheme.colorScheme.outlineVariant),
-    )
-    Spacer(Modifier.width(4.dp))
 }
 
 @Composable
@@ -619,39 +636,30 @@ private fun PreviewPane(
     settings: WriterSettings,
     platform: WriterPlatform,
     toast: MochiToastState,
+    folder: FolderStore?,
+    listState: LazyListState,
+    topPadding: Dp,
+    bottomPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MochiTheme.colorScheme
-    val immediate = remember(body) {
-        if (body.length <= 2000) parseMochiMarkdown(body) else null
-    }
-    val document by produceState<MochiMarkdownDocument?>(initialValue = immediate, body) {
-        value = immediate ?: withContext(Dispatchers.Default) { parseMochiMarkdown(body) }
-    }
-
-    val baseStyle = MochiMarkdownDefaults.style(codeHighlight = true)
-    val fontFamily = remember(settings.editorFont) {
-        when (settings.editorFont) {
-            EditorFont.Sans -> writerSans
-            EditorFont.Serif -> writerSerif
-            EditorFont.Mono -> writerMono
-        }
-    }
+    val fonts = LocalWriterFonts.current
+    val fontFamily = remember(fonts, settings.editorFontChoice) { fonts.familyFor(settings.editorFontChoice) }
     val bodyFontSize = settings.fontSize.sizeSp.sp
-    val previewStyle = remember(baseStyle, fontFamily, bodyFontSize) {
-        baseStyle.copy(
-            text = baseStyle.text.copy(
-                fontFamily = fontFamily,
-                fontSize = bodyFontSize,
-                lineHeight = (bodyFontSize.value * 1.65f).sp,
-            ),
+    val bodyStyle = remember(fontFamily, bodyFontSize, colorScheme.onSurface) {
+        MochiTheme.textStyles.body.copy(
+            fontFamily = fontFamily,
+            fontSize = bodyFontSize,
+            lineHeight = (bodyFontSize.value * 1.65f).sp,
+            letterSpacing = 0.sp,
+            color = colorScheme.onSurface,
         )
     }
-
     SelectionContainer {
         LazyColumn(
+            state = listState,
             modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = topPadding, bottom = bottomPadding),
         ) {
             item(key = "title") {
                 Text(
@@ -669,26 +677,19 @@ private fun PreviewPane(
                     modifier = Modifier.padding(bottom = 18.dp),
                 )
             }
-            val parsed = document
-            if (parsed != null && !parsed.isEmpty) {
-                mochiMarkdown(
-                    document = parsed,
-                    style = previewStyle,
-                    onCopyCode = { code ->
-                        val copied = platform.copyText(code)
-                        toast.show(if (copied) "已复制代码" else "复制失败")
-                    },
-                )
-            } else if (body.isNotBlank()) {
-                item(key = "parsing") {
-                    Text(
-                        text = "正在排版…",
-                        style = MochiTheme.textStyles.footnote,
-                        color = colorScheme.onSurfaceVariant,
+            item(key = "content") {
+                if (body.isNotBlank()) {
+                    RichMarkdown(
+                        text = body,
+                        bodyStyle = bodyStyle,
+                        folder = folder,
+                        platform = platform,
+                        onCopyCode = { code ->
+                            val copied = platform.copyText(code)
+                            toast.show(if (copied) "已复制代码" else "复制失败")
+                        },
                     )
-                }
-            } else {
-                item(key = "empty") {
+                } else {
                     Text(
                         text = "回到编辑写下第一句。",
                         style = MochiTheme.textStyles.body,

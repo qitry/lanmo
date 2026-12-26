@@ -21,6 +21,9 @@ internal interface FolderStore {
     fun rename(id: String, newName: String): FolderFile?
     fun delete(id: String): Boolean
     fun writeBackup(fileName: String, bytes: ByteArray): Boolean
+
+    /** 读取文件夹里的二进制文件（例如 Markdown 引用的相对路径图片）。 */
+    fun readBytes(relativePath: String): ByteArray? = null
 }
 
 /** 标题更新的结果。文件模式下改名会得到新的文件 id；重名或失败时由界面提示并恢复原标题。 */

@@ -55,6 +55,8 @@ internal class DocumentRepository(
 
     val isFileMode: Boolean get() = folder != null
     val folderName: String? get() = folder?.displayName
+    val folderReference: String? get() = folder?.reference
+    val storeFolder: FolderStore? get() = folder
 
     var documents by mutableStateOf(loadDocuments())
         private set
@@ -206,6 +208,36 @@ internal class DocumentRepository(
     }
 
     fun writeBackupFile(fileName: String, bytes: ByteArray): Boolean = folder?.writeBackup(fileName, bytes) ?: false
+
+    /** 导入一个 .md 文件。标题取自文件名，重名时自动追加序号。 */
+    fun importMarkdown(fileName: String, content: String): Document? {
+        val timestamp = now()
+        val baseName = fileName.substringAfterLast('/').substringAfterLast('\\')
+        val existing = documents.map { it.title.lowercase() }.toSet()
+        val title = uniqueTitle(titleFromFileName(baseName), existing)
+        val folderStore = folder
+        if (folderStore != null) {
+            val file = folderStore.create(markdownFileName(title), content) ?: return null
+            val doc = Document(
+                id = file.id,
+                title = titleFromFileName(file.name),
+                body = content,
+                createdAt = timestamp,
+                updatedAt = timestamp,
+            )
+            documents = listOf(doc) + documents
+            return doc
+        }
+        val doc = Document(
+            id = newDocumentId(timestamp),
+            title = title,
+            body = content,
+            createdAt = timestamp,
+            updatedAt = timestamp,
+        )
+        documents = listOf(doc) + documents
+        return doc
+    }
 
     fun persistDocuments() {
         if (folder != null) return

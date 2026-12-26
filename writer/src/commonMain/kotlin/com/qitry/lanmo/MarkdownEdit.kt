@@ -7,7 +7,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 
 /** 编辑工具栏能做的 Markdown 格式操作。 */
-internal enum class MarkdownAction { Bold, Italic, Code, Link, Heading, Quote, BulletList, OrderedList }
+internal enum class MarkdownAction { Bold, Italic, Strikethrough, Code, Link, Heading, Quote, BulletList, OrderedList, TaskList, CodeBlock, Image, Table, Divider }
 
 /** 字数：去掉空白后的字符数，中文标点也算一个字符。 */
 internal fun wordCount(text: String): Int = text.count { !it.isWhitespace() }
@@ -27,13 +27,56 @@ internal fun applyMarkdownAction(value: TextFieldValue, action: MarkdownAction):
     return when (action) {
         MarkdownAction.Bold -> toggleWrap(text, start, end, "**")
         MarkdownAction.Italic -> toggleWrap(text, start, end, "*")
+        MarkdownAction.Strikethrough -> toggleWrap(text, start, end, "~~")
         MarkdownAction.Code -> toggleWrap(text, start, end, "`")
         MarkdownAction.Link -> applyLink(text, start, end)
         MarkdownAction.Heading -> toggleLinePrefix(text, start, end, LinePrefixKind.Heading)
         MarkdownAction.Quote -> toggleLinePrefix(text, start, end, LinePrefixKind.Quote)
         MarkdownAction.BulletList -> toggleLinePrefix(text, start, end, LinePrefixKind.Bullet)
         MarkdownAction.OrderedList -> toggleLinePrefix(text, start, end, LinePrefixKind.Ordered)
+        MarkdownAction.TaskList -> toggleLinePrefix(text, start, end, LinePrefixKind.Task)
+        MarkdownAction.CodeBlock -> insertBlockSnippet(text, start, end, "```\n", "\n```")
+        MarkdownAction.Image -> applyImage(text, start, end)
+        MarkdownAction.Table -> insertTemplate(text, start, end)
+        MarkdownAction.Divider -> insertDivider(text, start, end)
     }
+}
+
+private fun applyImage(text: String, start: Int, end: Int): TextFieldValue {
+    if (start == end) {
+        val snippet = "![图片描述](https://)"
+        val next = text.substring(0, start) + snippet + text.substring(start)
+        return TextFieldValue(next, TextRange(start + 2, start + 6))
+    }
+    val selected = text.substring(start, end)
+    val url = "https://"
+    val next = text.substring(0, start) + "![" + selected + "](" + url + ")" + text.substring(end)
+    val urlStart = start + 2 + selected.length + 2
+    return TextFieldValue(next, TextRange(urlStart, urlStart + url.length))
+}
+
+private fun insertBlockSnippet(text: String, start: Int, end: Int, before: String, after: String): TextFieldValue {
+    val selected = text.substring(start, end)
+    val next = text.substring(0, start) + before + selected + after + text.substring(end)
+    return TextFieldValue(next, TextRange(start + before.length, start + before.length + selected.length))
+}
+
+private fun insertTemplate(text: String, start: Int, end: Int): TextFieldValue {
+    val prefix = if (start == 0 || text[start - 1] == '\n') "" else "\n\n"
+    val suffix = if (end == text.length || text[end] == '\n') "" else "\n"
+    val snippet = "| 列 1 | 列 2 |\n| --- | --- |\n| 内容 | 内容 |"
+    val next = text.substring(0, start) + prefix + snippet + suffix + text.substring(end)
+    val firstCell = start + prefix.length + 2
+    return TextFieldValue(next, TextRange(firstCell, firstCell + 3))
+}
+
+private fun insertDivider(text: String, start: Int, end: Int): TextFieldValue {
+    val prefix = if (start == 0 || text[start - 1] == '\n') "" else "\n\n"
+    val suffix = if (end == text.length || text[end] == '\n') "\n" else "\n\n"
+    val snippet = "---"
+    val next = text.substring(0, start) + prefix + snippet + suffix + text.substring(end)
+    val cursor = start + prefix.length + snippet.length
+    return TextFieldValue(next, TextRange(cursor))
 }
 
 private fun toggleWrap(text: String, start: Int, end: Int, marker: String): TextFieldValue {
@@ -73,7 +116,7 @@ private fun applyLink(text: String, start: Int, end: Int): TextFieldValue {
     return TextFieldValue(next, TextRange(urlStart, urlStart + url.length))
 }
 
-private enum class LinePrefixKind { Heading, Quote, Bullet, Ordered }
+private enum class LinePrefixKind { Heading, Quote, Bullet, Ordered, Task }
 
 private val HeadingPattern = Regex("^#{1,6} +")
 private val OrderedPattern = Regex("^\\d+\\. +")
@@ -95,6 +138,7 @@ private fun toggleLinePrefix(text: String, start: Int, end: Int, kind: LinePrefi
         LinePrefixKind.Quote -> targetLines.all { it.startsWith("> ") }
         LinePrefixKind.Bullet -> targetLines.all { it.startsWith("- ") }
         LinePrefixKind.Ordered -> targetLines.all { OrderedPattern.containsMatchIn(it) }
+        LinePrefixKind.Task -> targetLines.all { it.startsWith("- [ ] ") || it.startsWith("- [x] ") }
     }
     val newLines = ArrayList<String>(lines.size)
     val removeLens = IntArray(lines.size)
@@ -126,6 +170,11 @@ private fun toggleLinePrefix(text: String, start: Int, end: Int, kind: LinePrefi
                     addText = "$number. "
                     number++
                 }
+            }
+            LinePrefixKind.Task -> if (removeAll) {
+                removeLen = if (line.startsWith("- [x] ")) 6 else 6
+            } else {
+                addText = "- [ ] "
             }
         }
         removeLens[index] = removeLen
