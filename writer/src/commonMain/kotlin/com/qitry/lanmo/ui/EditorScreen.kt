@@ -35,10 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
@@ -693,8 +690,11 @@ private fun SaveStatusPill(statusLabel: String, saving: Boolean, saveFailed: Boo
             visible = false
         }
     }
-    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
-        StatusPill(statusLabel)
+    val alpha by animateFloatAsState(if (visible) 1f else 0f, label = "saveStatus")
+    if (alpha > 0.01f) {
+        Box(Modifier.graphicsLayer { this.alpha = alpha }) {
+            StatusPill(statusLabel)
+        }
     }
 }
 
