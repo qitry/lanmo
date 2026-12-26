@@ -31,8 +31,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,11 +47,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,6 +94,7 @@ import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.basic.MochiToastState
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.effect.content.mochiBlurReveal
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBarBackdrop
@@ -416,42 +422,57 @@ internal fun EditorScreen(
             }
 
             // 悬浮的顶栏按钮：不画实色底，背后内容由全局顶栏样式（默认纯透明渐进模糊）处理
+            val density = LocalDensity.current
+            val barBottomPx = with(density) { (topInset + barHeight).toPx() }
+            val barTitleAlpha by remember(activeList, barBottomPx) {
+                derivedStateOf {
+                    val first = activeList.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@derivedStateOf 0f
+                    if (first.index > 0) 1f else {
+                        val overlap = (first.offset + first.size - barBottomPx) / first.size.coerceAtLeast(1)
+                        (1f - overlap).coerceIn(0f, 1f)
+                    }
+                }
+            }
+            val animatedTitleAlpha by animateFloatAsState(barTitleAlpha, label = "editorBarTitle")
+            val barTitle = titleValue.text.trim().ifEmpty { "无标题" }
             CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
-                Row(
+                Box(
                     Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .height(barHeight)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .height(barHeight),
                 ) {
-                    MochiBackButton(history = { "文稿" }, onClick = onBack)
-                    Spacer(Modifier.weight(1f))
-                    if (expanded) {
-                        MochiBarIconDropdown(
-                            expanded = menuOpen,
-                            onExpandedChange = { menuOpen = it },
-                            items = menuItems,
-                            onItemClick = ::onMenuItemClick,
-                            navId = "editor.more",
-                            contentKey = "more",
-                        ) {
-                            MochiLucideIcon("ellipsis", contentDescription = "更多")
-                        }
-                    } else {
-                        MochiBarGroup(navId = "editor.actions") {
-                            MochiBarGroupItem(
-                                onClick = { previewMode = !previewMode },
-                                navId = "editor.mode",
-                                contentKey = if (previewMode) "pencil" else "eye",
-                            ) {
-                                MochiLucideIcon(
-                                    name = if (previewMode) "pencil" else "eye",
-                                    contentDescription = if (previewMode) "编辑" else "预览",
-                                )
-                            }
-                            MochiBarGroupDropdownItem(
+                    Row(
+                        Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MochiBackButton(history = { "文稿" }, onClick = onBack)
+                    }
+                    if (animatedTitleAlpha > 0.01f) {
+                        Text(
+                            text = barTitle,
+                            style = MochiTheme.textStyles.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MochiTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 84.dp)
+                                .graphicsLayer { alpha = animatedTitleAlpha }
+                                .mochiBlurReveal({ animatedTitleAlpha }, blur = 6.dp),
+                        )
+                    }
+                    Row(
+                        Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (expanded) {
+                            MochiBarIconDropdown(
                                 expanded = menuOpen,
                                 onExpandedChange = { menuOpen = it },
                                 items = menuItems,
@@ -460,6 +481,29 @@ internal fun EditorScreen(
                                 contentKey = "more",
                             ) {
                                 MochiLucideIcon("ellipsis", contentDescription = "更多")
+                            }
+                        } else {
+                            MochiBarGroup(navId = "editor.actions") {
+                                MochiBarGroupItem(
+                                    onClick = { previewMode = !previewMode },
+                                    navId = "editor.mode",
+                                    contentKey = if (previewMode) "pencil" else "eye",
+                                ) {
+                                    MochiLucideIcon(
+                                        name = if (previewMode) "pencil" else "eye",
+                                        contentDescription = if (previewMode) "编辑" else "预览",
+                                    )
+                                }
+                                MochiBarGroupDropdownItem(
+                                    expanded = menuOpen,
+                                    onExpandedChange = { menuOpen = it },
+                                    items = menuItems,
+                                    onItemClick = ::onMenuItemClick,
+                                    navId = "editor.more",
+                                    contentKey = "more",
+                                ) {
+                                    MochiLucideIcon("ellipsis", contentDescription = "更多")
+                                }
                             }
                         }
                     }
@@ -476,12 +520,10 @@ internal fun EditorScreen(
                     ) {
                         StatusPill(statusLabel)
                         if (toolbarItems.isNotEmpty()) {
-                            MochiTabBar(
-                                selectedIndex = lastActionIndex.coerceIn(0, toolbarItems.lastIndex),
-                                onSelect = { index -> runToolbarAction(index, settings.toolbarActions[index]) },
+                            QuickBar(
                                 items = toolbarItems,
-                                behavior = MochiTabBarDefaults.iconOnlyBehavior(height = 52.dp, itemWidth = 46.dp),
-                                windowInsets = WindowInsets(0, 0, 0, 0),
+                                selectedIndex = lastActionIndex,
+                                onSelect = { index -> runToolbarAction(index, settings.toolbarActions[index]) },
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                             )
                         }
@@ -495,12 +537,10 @@ internal fun EditorScreen(
                             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        MochiTabBar(
-                            selectedIndex = lastActionIndex.coerceIn(0, toolbarItems.lastIndex),
-                            onSelect = { index -> runToolbarAction(index, settings.toolbarActions[index]) },
+                        QuickBar(
                             items = toolbarItems,
-                            behavior = MochiTabBarDefaults.iconOnlyBehavior(height = 52.dp, itemWidth = 46.dp),
-                            windowInsets = WindowInsets(0, 0, 0, 0),
+                            selectedIndex = lastActionIndex,
+                            onSelect = { index -> runToolbarAction(index, settings.toolbarActions[index]) },
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         )
                         Spacer(Modifier.height(4.dp))
@@ -530,6 +570,36 @@ internal fun EditorScreen(
                     }
                 },
             ),
+        )
+    }
+}
+
+@Composable
+private fun QuickBar(
+    items: kotlinx.collections.immutable.ImmutableList<MochiTabItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (items.isEmpty()) return
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val n = items.size
+        val itemWidth = 44.dp
+        val barPadding = 4.dp
+        // 让选中胶囊的宽高相等：栏高 = 每个图标的格宽 + 上下内边距
+        val innerWidth = maxWidth - 16.dp
+        val cell = minOf(itemWidth, ((innerWidth - barPadding * 2) / n).coerceAtLeast(26.dp))
+        val height = cell + barPadding * 2
+        val behavior = remember(height, itemWidth) {
+            MochiTabBarDefaults.iconOnlyBehavior(height = height, itemWidth = itemWidth)
+        }
+        MochiTabBar(
+            selectedIndex = selectedIndex.coerceIn(0, items.lastIndex),
+            onSelect = onSelect,
+            items = items,
+            behavior = behavior,
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            modifier = Modifier.padding(horizontal = 8.dp),
         )
     }
 }

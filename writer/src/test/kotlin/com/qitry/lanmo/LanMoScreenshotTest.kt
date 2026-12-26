@@ -167,6 +167,13 @@ class LanMoScreenshotTest {
     }
 
     @Test
+    fun editorRichPreviewLight() {
+        capture("editor-rich-preview-light", route = { "${EditorRoutePrefix}${it.richId}" }) {
+            rule.onNodeWithContentDescription("预览").performClick()
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w1180dp-h800dp-mdpi")
     fun editorSplitLight() {
         capture("editor-split-light", route = { "${EditorRoutePrefix}${it.codeId}" })
