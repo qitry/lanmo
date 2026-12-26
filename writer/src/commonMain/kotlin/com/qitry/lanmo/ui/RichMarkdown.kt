@@ -82,6 +82,7 @@ import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiCheckbox
 import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.theme.ColorSchemeMode
 import ui.feice.mochi.theme.MochiColorScheme
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.ThemeController
@@ -612,7 +613,8 @@ internal fun RichMarkdown(
     val fonts = LocalWriterFonts.current
     // Markdown 渲染固定使用蓝墨默认色板，只跟随明暗；iOS / Nothing 等主题模式不影响正文效果。
     val themeIsDark = MochiTheme.colorScheme.isDark
-    val colors = remember(themeIsDark) { ThemeController(keyColor = LanMoBlue).colorScheme(themeIsDark) }
+    val fixedController = remember { ThemeController(colorSchemeMode = ColorSchemeMode.System, keyColor = LanMoBlue) }
+    val colors = fixedController.colorScheme(themeIsDark)
     val fixedBodyStyle = remember(bodyStyle, colors) { bodyStyle.copy(color = colors.onSurface) }
     val baseSize = if (bodyStyle.fontSize.isSp) bodyStyle.fontSize.value else 17f
     val parsed = remember(text) {
