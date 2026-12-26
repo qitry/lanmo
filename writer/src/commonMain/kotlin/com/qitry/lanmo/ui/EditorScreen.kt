@@ -458,8 +458,8 @@ internal fun EditorScreen(
                             style = MochiTheme.textStyles.titleMedium.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center,
+                                color = MochiTheme.colorScheme.onSurface,
                             ),
-                            color = MochiTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             softWrap = false,

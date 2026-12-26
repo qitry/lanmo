@@ -45,6 +45,7 @@ import com.qitry.lanmo.nowMillis
 import com.qitry.lanmo.rememberMarkdownFilePicker
 import com.qitry.lanmo.supportsFolderMode
 import com.qitry.lanmo.supportsWallpaperColors
+import com.qitry.lanmo.withDefaultTheme
 import kotlin.math.roundToInt
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList

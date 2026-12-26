@@ -29,6 +29,7 @@ import ui.feice.mochi.navigation.MochiCompactTitleScaffold
 import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.theme.emphasized
 
 /** 关于页：排版参考 Mochi Demo App 的关于页。 */
 @Composable
