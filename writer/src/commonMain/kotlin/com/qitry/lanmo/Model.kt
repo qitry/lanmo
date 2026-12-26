@@ -33,6 +33,13 @@ internal enum class EditorFontSize(val label: String, val sizeSp: Float) {
 }
 
 @Serializable
+internal enum class LineSpacing(val label: String, val multiplier: Float) {
+    Compact("紧凑", 1.5f),
+    Standard("标准", 1.7f),
+    Relaxed("宽松", 2.0f),
+}
+
+@Serializable
 internal enum class FontChoice(val label: String) {
     Harmony("鸿蒙黑体"),
     System("系统字体"),
@@ -117,9 +124,12 @@ internal data class WriterSettings(
     val pureBlackDark: Boolean = false,
     val glass: Boolean = false,
     val frostedGlass: Boolean = false,
-    val glassBlur: Float = 1f,
+    val glassBlur: Float = 0.2f,
     val topBarEdge: TopBarEdge = TopBarEdge.TransparentBlur,
     val toolbarActions: List<ToolbarAction> = DefaultToolbarActions,
+    val lineSpacing: LineSpacing = LineSpacing.Standard,
+    val showExcerpt: Boolean = true,
+    val showWordCount: Boolean = true,
     val onboarded: Boolean = false,
     val folderReference: String = "",
 ) {
@@ -138,7 +148,7 @@ internal fun WriterSettings.withDefaultTheme(): WriterSettings = copy(
     pureBlackDark = false,
     glass = false,
     frostedGlass = false,
-    glassBlur = 1f,
+    glassBlur = 0.2f,
     topBarEdge = TopBarEdge.TransparentBlur,
 )
 

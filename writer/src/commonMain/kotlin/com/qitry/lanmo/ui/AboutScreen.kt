@@ -1,0 +1,155 @@
+// Copyright 2026, LanMo contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package com.qitry.lanmo.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qitry.lanmo.LanMoVersion
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListLeadingStyle
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.navigation.MochiBackButton
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import ui.feice.mochi.shape.MochiCapsule
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.theme.MochiTheme
+
+/** 关于页：排版参考 Mochi Demo App 的关于页。 */
+@Composable
+internal fun AboutScreen(onBack: () -> Unit) {
+    val cs = MochiTheme.colorScheme
+    val ts = MochiTheme.textStyles
+    val uriHandler = LocalUriHandler.current
+    val openUrl: (String) -> Unit = { url -> runCatching { uriHandler.openUri(url) } }
+
+    MochiCompactTitleScaffold(
+        title = "关于",
+        navigationIcon = { MochiBackButton(onClick = onBack) },
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier.size(136.dp).clip(MochiRoundedRectangle(36.dp)).background(cs.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "墨",
+                    style = ts.largeTitle.copy(fontSize = 68.sp, lineHeight = 76.sp),
+                    color = cs.onPrimary,
+                )
+            }
+            Text(
+                text = "蓝墨",
+                style = ts.largeTitle,
+                color = cs.onSurface,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Text(
+                text = "LanMo",
+                style = ts.titleMedium.emphasized(),
+                color = cs.primary,
+            )
+            Text(
+                text = "基于 Mochi Compose 的 Markdown 写作应用",
+                style = ts.subhead.copy(textAlign = TextAlign.Center),
+                color = cs.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Box(
+                Modifier
+                    .padding(top = 12.dp)
+                    .clip(MochiCapsule)
+                    .background(cs.surfaceContainerHigh)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = "v$LanMoVersion",
+                    style = ts.footnote,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+        }
+
+        MochiListSection(
+            header = "开发者",
+            footer = "蓝墨由燕随YanSui开发维护。",
+        ) {
+            MochiListRow(
+                title = "燕随YanSui",
+                subtitle = "作者",
+                leadingStyle = MochiListLeadingStyle.Tile,
+                leading = {
+                    Box(
+                        Modifier
+                            .size(MochiListDefaults.LeadingSize)
+                            .clip(MochiRoundedRectangle(MochiListDefaults.LeadingCorner))
+                            .background(cs.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "燕",
+                            style = ts.titleMedium.emphasized(),
+                            color = cs.onPrimaryContainer,
+                        )
+                    }
+                },
+            )
+            AboutLinkRow("GitHub", "qitry", "code") { openUrl("https://github.com/qitry") }
+            AboutLinkRow("邮箱", "lyl518@outlook.com", "mail") { openUrl("mailto:lyl518@outlook.com") }
+            AboutLinkRow("急事预约邮箱", "muse-pl2d@muse.ai", "mail") { openUrl("mailto:muse-pl2d@muse.ai") }
+        }
+
+        Text(
+            text = "基于 Mochi Compose，遵循 Apache-2.0 许可",
+            style = ts.footnote.copy(textAlign = TextAlign.Center),
+            color = cs.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        )
+    }
+}
+
+@Composable
+private fun AboutLinkRow(
+    title: String,
+    value: String,
+    icon: String,
+    onClick: () -> Unit,
+) {
+    val cs = MochiTheme.colorScheme
+    MochiListRow(
+        title = title,
+        value = value,
+        onClick = onClick,
+        chevron = true,
+        leadingStyle = MochiListLeadingStyle.Tile,
+        leading = {
+            Box(
+                Modifier
+                    .size(MochiListDefaults.LeadingSize)
+                    .clip(MochiRoundedRectangle(MochiListDefaults.LeadingCorner))
+                    .background(cs.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                MochiLucideIcon(icon, size = 20.dp, tint = cs.onSurface)
+            }
+        },
+    )
+}

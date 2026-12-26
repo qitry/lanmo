@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -503,6 +504,12 @@ public fun MochiTabBar(
                                 opaqueInterior = colors.container.alpha >= 1f,
                             )
                             drawPath(barP, colors.container)
+                            // 细描边：浅色/两色主题下底栏与背景颜色接近时仍有清楚的轮廓
+                            drawPath(
+                                barP,
+                                colors.content.copy(alpha = if (dark) 0.22f else 0.12f),
+                                style = Stroke(width = 1.dp.toPx()),
+                            )
                             if (barGlow.intensity > 0.01f) {
                                 drawGlow(barGlow, Outline.Generic(barP), barGlow.center, intensityScale = 0.6f, base = colors.container)
                             }

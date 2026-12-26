@@ -234,7 +234,7 @@ internal fun GlassBody(
         }
         val fallbackColor = glass.fallbackColor(isDark)
         val canBlur = supportsBlur && MochiGraphics.blur
-        val targetSigma = if (glass.style == MochiGlassStyle.Thick) 16.dp else 10.dp
+        val targetSigma = (if (glass.style == MochiGlassStyle.Thick) 16.dp else 10.dp) * MochiGraphics.glassBlurScale.coerceIn(0f, 3f)
         val contentColor = if (glass.tint == null) MochiGlassContent.label(isDark) else LocalContentColor.current
         Box(
             modifier.graphicsLayer {

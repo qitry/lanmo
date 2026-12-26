@@ -32,9 +32,12 @@ class RepositoryTest {
         assertEquals(FontChoice.Harmony, settings.editorFontChoice)
         assertEquals(EditorFontSize.Standard, settings.fontSize)
         assertFalse(settings.glass)
-        assertEquals(1f, settings.glassBlur)
+        assertEquals(0.2f, settings.glassBlur)
         assertEquals(TopBarEdge.TransparentBlur, settings.topBarEdge)
         assertEquals(DefaultToolbarActions, settings.toolbarActions)
+        assertEquals(LineSpacing.Standard, settings.lineSpacing)
+        assertTrue(settings.showExcerpt)
+        assertTrue(settings.showWordCount)
         assertFalse(settings.onboarded)
     }
 
@@ -99,6 +102,9 @@ class RepositoryTest {
                 glassBlur = 0.6f,
                 topBarEdge = TopBarEdge.GradientBlur,
                 toolbarActions = listOf(ToolbarAction.Bold, ToolbarAction.Table),
+                lineSpacing = LineSpacing.Relaxed,
+                showExcerpt = false,
+                showWordCount = false,
                 onboarded = true,
                 folderReference = "/tmp/notes",
             )
@@ -122,6 +128,9 @@ class RepositoryTest {
         assertEquals(0.6f, reloaded.glassBlur)
         assertEquals(TopBarEdge.GradientBlur, reloaded.topBarEdge)
         assertEquals(listOf(ToolbarAction.Bold, ToolbarAction.Table), reloaded.toolbarActions)
+        assertEquals(LineSpacing.Relaxed, reloaded.lineSpacing)
+        assertFalse(reloaded.showExcerpt)
+        assertFalse(reloaded.showWordCount)
         assertTrue(reloaded.onboarded)
         assertEquals("/tmp/notes", reloaded.folderReference)
     }
@@ -139,9 +148,12 @@ class RepositoryTest {
             pureBlackDark = true,
             glass = true,
             frostedGlass = true,
-            glassBlur = 1.6f,
+            glassBlur = 0.8f,
             topBarEdge = TopBarEdge.SolidFade,
             toolbarActions = listOf(ToolbarAction.Heading, ToolbarAction.TaskList),
+            lineSpacing = LineSpacing.Relaxed,
+            showExcerpt = false,
+            showWordCount = false,
             fontSize = EditorFontSize.ExtraLarge,
             uiFontChoice = FontChoice.Serif,
             editorFontChoice = FontChoice.Mono,
@@ -158,13 +170,16 @@ class RepositoryTest {
         assertFalse(reset.pureBlackDark)
         assertFalse(reset.glass)
         assertFalse(reset.frostedGlass)
-        assertEquals(1f, reset.glassBlur)
+        assertEquals(0.2f, reset.glassBlur)
         assertEquals(TopBarEdge.TransparentBlur, reset.topBarEdge)
         // 写作设置与引导状态保留
         assertEquals(EditorFontSize.ExtraLarge, reset.fontSize)
         assertEquals(FontChoice.Serif, reset.uiFontChoice)
         assertEquals(FontChoice.Mono, reset.editorFontChoice)
         assertEquals(listOf(ToolbarAction.Heading, ToolbarAction.TaskList), reset.toolbarActions)
+        assertEquals(LineSpacing.Relaxed, reset.lineSpacing)
+        assertFalse(reset.showExcerpt)
+        assertFalse(reset.showWordCount)
         assertTrue(reset.onboarded)
     }
 

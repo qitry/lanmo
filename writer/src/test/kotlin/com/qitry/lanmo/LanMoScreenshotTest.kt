@@ -45,8 +45,11 @@ class LanMoScreenshotTest {
         fixture: SeededFixture = if (web) localFixture(dark) else folderFixture(dark),
         route: (SeededFixture) -> String = { HomeRoute },
         manualClock: Boolean = false,
+        configure: ((SeededFixture) -> Unit)? = null,
         interact: (SeededFixture) -> Unit = {},
     ) {
+        val fixture = fixture
+        configure?.invoke(fixture)
         if (manualClock) rule.mainClock.autoAdvance = false
         rule.setContent {
             LanMoApp(
@@ -151,6 +154,70 @@ class LanMoScreenshotTest {
         capture("settings-tall-light") {
             rule.onNodeWithContentDescription("设置").performClick()
         }
+    }
+
+    @Test
+    fun settingsThemeLight() {
+        capture("settings-theme-light") {
+            rule.onNodeWithContentDescription("设置").performClick()
+            rule.waitForIdle()
+            rule.onNodeWithText("主题设置").performClick()
+        }
+    }
+
+    @Test
+    fun settingsGeneralLight() {
+        capture("settings-general-light") {
+            rule.onNodeWithContentDescription("设置").performClick()
+            rule.waitForIdle()
+            rule.onNodeWithText("通用设置").performClick()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w393dp-h2400dp-xhdpi")
+    fun settingsEditorTallLight() {
+        capture("settings-editor-tall-light") {
+            rule.onNodeWithContentDescription("设置").performClick()
+            rule.waitForIdle()
+            rule.onNodeWithText("编辑器设置").performClick()
+        }
+    }
+
+    @Test
+    fun aboutLight() {
+        capture("about-light") {
+            rule.onNodeWithContentDescription("设置").performClick()
+            rule.waitForIdle()
+            rule.onNodeWithText("关于蓝墨").performClick()
+        }
+    }
+
+    @Test
+    fun nothingHomeLight() {
+        capture(
+            "nothing-home-light",
+            configure = { fixture ->
+                SettingsState(fixture.store).apply {
+                    update { it.copy(appearance = Appearance.Light, nothingPalette = true, glass = true, onboarded = true) }
+                    persist()
+                }
+            },
+        )
+    }
+
+    @Test
+    fun nothingEditorLight() {
+        capture(
+            "nothing-editor-light",
+            route = { "${EditorRoutePrefix}${it.pinnedId}" },
+            configure = { fixture ->
+                SettingsState(fixture.store).apply {
+                    update { it.copy(appearance = Appearance.Light, nothingPalette = true, glass = true, onboarded = true) }
+                    persist()
+                }
+            },
+        )
     }
 
     @Test

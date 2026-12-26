@@ -4,6 +4,7 @@
 package com.qitry.lanmo.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,7 +29,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.animation.core.animateFloatAsState
@@ -46,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -54,6 +58,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -97,12 +102,14 @@ import ui.feice.mochi.basic.MochiToastState
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.effect.content.mochiBlurReveal
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import ui.feice.mochi.effect.glass.MochiGlassSurface
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBarBackdrop
 import ui.feice.mochi.effect.mask.mochiScrollEdgeBlur
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiScrollEdgeDefaults
+import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
@@ -116,17 +123,17 @@ internal fun EditorScreen(
     toast: MochiToastState,
     onBack: () -> Unit,
 ) {
-    val document = repository.document(documentId)
-    if (document == null) {
+    val initialDocument = remember(documentId) { repository.document(documentId) }
+    if (initialDocument == null) {
         LaunchedEffect(documentId) { onBack() }
         return
     }
 
-    // 编辑状态留在页面顶层：切到预览再回来，光标、选区和撤销历史都不丢。
-    var currentId by remember(documentId) { mutableStateOf(document.id) }
-    var titleValue by remember(documentId) { mutableStateOf(TextFieldValue(document.title)) }
-    var bodyValue by remember(documentId) { mutableStateOf(TextFieldValue(document.body)) }
-    var savedBody by remember(documentId) { mutableStateOf(document.body) }
+    // 编辑状态留在页面顶层：切到预览再回来、文件改名换 id 都不丢光标、选区和撤销历史。
+    var currentId by remember(documentId) { mutableStateOf(initialDocument.id) }
+    var titleValue by remember(documentId) { mutableStateOf(TextFieldValue(initialDocument.title)) }
+    var bodyValue by remember(documentId) { mutableStateOf(TextFieldValue(initialDocument.body)) }
+    var savedBody by remember(documentId) { mutableStateOf(initialDocument.body) }
     var saveFailed by remember(documentId) { mutableStateOf(false) }
     val history = remember(documentId) { EditorHistory() }
     var canUndo by remember(documentId) { mutableStateOf(false) }
@@ -305,17 +312,15 @@ internal fun EditorScreen(
     val baseTitleStyle = MochiTheme.textStyles.largeTitle
     val bodyFontFamily = remember(fonts, settings.editorFontChoice) { fonts.familyFor(settings.editorFontChoice) }
     val bodyFontSize = settings.fontSize.sizeSp.sp
-    val bodyStyle = remember(baseBodyStyle, bodyFontFamily, bodyFontSize, colorScheme.onSurface) {
+    val lineHeightMultiplier = settings.lineSpacing.multiplier
+    val bodyStyle = remember(baseBodyStyle, bodyFontFamily, bodyFontSize, lineHeightMultiplier, colorScheme.onSurface) {
         baseBodyStyle.copy(
             fontFamily = bodyFontFamily,
             fontSize = bodyFontSize,
-            lineHeight = (bodyFontSize.value * 1.7f).sp,
+            lineHeight = (bodyFontSize.value * lineHeightMultiplier).sp,
             letterSpacing = 0.sp,
             color = colorScheme.onSurface,
         )
-    }
-    val previewBodyStyle = remember(bodyStyle) {
-        bodyStyle.copy(lineHeight = (bodyFontSize.value * 1.65f).sp)
     }
     val titleStyle = remember(baseTitleStyle, colorScheme.onSurface, bodyFontFamily) {
         baseTitleStyle.copy(color = colorScheme.onSurface, fontFamily = bodyFontFamily)
@@ -336,14 +341,6 @@ internal fun EditorScreen(
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val barHeight = 50.dp
     val quickBarHeight = 68.dp
-    val toolbarItems = remember(settings.toolbarActions) {
-        settings.toolbarActions.map { action ->
-            MochiTabItem(
-                label = action.label,
-                icon = { tint -> MochiLucideIcon(action.icon, tint = tint, contentDescription = action.label) },
-            )
-        }.toImmutableList()
-    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val expanded = maxWidth >= 840.dp
@@ -421,7 +418,7 @@ internal fun EditorScreen(
                         bodyStyle = bodyStyle,
                         listState = editListState,
                         topPadding = topInset + barHeight + 12.dp,
-                        bottomPadding = quickBarHeight + 64.dp,
+                        bottomPadding = quickBarHeight + 150.dp,
                         onTitleSize = { editTitleHeightPx = it },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -456,14 +453,19 @@ internal fun EditorScreen(
                         MochiBackButton(history = { "文稿" }, onClick = onBack)
                     }
                     if (animatedTitleAlpha > 0.01f) {
-                        Text(
+                        BasicText(
                             text = barTitle,
-                            style = MochiTheme.textStyles.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            style = MochiTheme.textStyles.titleMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                            ),
                             color = MochiTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            softWrap = false,
                             modifier = Modifier
                                 .align(Alignment.Center)
+                                .fillMaxWidth()
                                 .padding(horizontal = 84.dp)
                                 .graphicsLayer { alpha = animatedTitleAlpha }
                                 .mochiBlurReveal({ animatedTitleAlpha }, blur = 6.dp),
@@ -523,17 +525,17 @@ internal fun EditorScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         StatusPill(statusLabel)
-                        if (toolbarItems.isNotEmpty()) {
+                        if (settings.toolbarActions.isNotEmpty()) {
                             QuickBar(
-                                items = toolbarItems,
+                                actions = settings.toolbarActions,
                                 selectedIndex = lastActionIndex,
-                                onSelect = { index -> runToolbarAction(index, settings.toolbarActions[index]) },
+                                onAction = { index -> runToolbarAction(index, settings.toolbarActions[index]) },
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                             )
                         }
                         Spacer(Modifier.height(6.dp))
                     }
-                } else if (expanded && toolbarItems.isNotEmpty()) {
+                } else if (expanded && settings.toolbarActions.isNotEmpty()) {
                     Column(
                         Modifier
                             .align(Alignment.BottomCenter)
@@ -542,9 +544,9 @@ internal fun EditorScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         QuickBar(
-                            items = toolbarItems,
+                            actions = settings.toolbarActions,
                             selectedIndex = lastActionIndex,
-                            onSelect = { index -> runToolbarAction(index, settings.toolbarActions[index]) },
+                            onAction = { index -> runToolbarAction(index, settings.toolbarActions[index]) },
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         )
                         Spacer(Modifier.height(4.dp))
@@ -580,31 +582,81 @@ internal fun EditorScreen(
 
 @Composable
 private fun QuickBar(
-    items: kotlinx.collections.immutable.ImmutableList<MochiTabItem>,
+    actions: List<ToolbarAction>,
     selectedIndex: Int,
-    onSelect: (Int) -> Unit,
+    onAction: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (items.isEmpty()) return
+    if (actions.isEmpty()) return
+    val cs = MochiTheme.colorScheme
+    val glass = MochiTheme.materials.bar
+    val selectedBg = cs.secondaryContainer
+    val selectedFg = cs.onSecondaryContainer
+    val borderColor = cs.outlineVariant.copy(alpha = 0.8f)
+    val shape = MochiCapsule
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val n = items.size
-        val itemWidth = 44.dp
-        val barPadding = 4.dp
-        // 让选中胶囊的宽高相等：栏高 = 每个图标的格宽 + 上下内边距
-        val innerWidth = maxWidth - 16.dp
-        val cell = minOf(itemWidth, ((innerWidth - barPadding * 2) / n).coerceAtLeast(26.dp))
-        val height = cell + barPadding * 2
-        val behavior = remember(height, itemWidth) {
-            MochiTabBarDefaults.iconOnlyBehavior(height = height, itemWidth = itemWidth)
+        val cell = 44.dp
+        val gap = 4.dp
+        val horizontalPad = 12.dp
+        val available = (maxWidth - horizontalPad * 2).coerceAtLeast(cell)
+        val maxPerRow = (((available + gap) / (cell + gap)).toInt()).coerceAtLeast(1)
+        val rowCount = (actions.size + maxPerRow - 1) / maxPerRow
+        val perRow = (actions.size + rowCount - 1) / rowCount
+        val container = Modifier
+            .shadow(10.dp, shape, clip = false)
+            .clip(shape)
+            .border(1.dp, borderColor, shape)
+            .then(if (glass == null) Modifier.background(cs.surfaceContainerHigh) else Modifier)
+        val content: @Composable () -> Unit = {
+            Column(
+                Modifier.padding(horizontal = horizontalPad, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                var index = 0
+                while (index < actions.size) {
+                    val end = (index + perRow).coerceAtMost(actions.size)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(gap),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        for (i in index until end) {
+                            val action = actions[i]
+                            val selected = i == selectedIndex.coerceIn(0, actions.lastIndex)
+                            MochiIconButton(
+                                onClick = { onAction(i) },
+                                style = MochiButtonStyle.Text,
+                                size = cell,
+                                modifier = Modifier.then(
+                                    if (selected) Modifier.background(selectedBg, CircleShape) else Modifier,
+                                ),
+                            ) {
+                                MochiLucideIcon(
+                                    name = action.icon,
+                                    size = 20.dp,
+                                    tint = if (selected) selectedFg else cs.onSurfaceVariant,
+                                    contentDescription = action.label,
+                                )
+                            }
+                        }
+                    }
+                    index = end
+                }
+            }
         }
-        MochiTabBar(
-            selectedIndex = selectedIndex.coerceIn(0, items.lastIndex),
-            onSelect = onSelect,
-            items = items,
-            behavior = behavior,
-            windowInsets = WindowInsets(0, 0, 0, 0),
-            modifier = Modifier.padding(horizontal = 8.dp),
-        )
+        if (glass != null) {
+            Box(container) {
+                MochiGlassSurface(
+                    material = glass,
+                    cornerRadius = null,
+                    contentAlignment = Alignment.Center,
+                ) {
+                    content()
+                }
+            }
+        } else {
+            Box(container) { content() }
+        }
     }
 }
 
@@ -615,7 +667,8 @@ private fun StatusPill(statusLabel: String) {
         Modifier
             .padding(top = 4.dp)
             .clip(RoundedCornerShape(50))
-            .background(colorScheme.surfaceContainerLow.copy(alpha = 0.92f))
+            .background(colorScheme.surfaceContainerHigh)
+            .border(1.dp, colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(50))
             .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -723,11 +776,12 @@ private fun PreviewPane(
     val fontFamily = remember(fonts, settings.editorFontChoice) { fonts.familyFor(settings.editorFontChoice) }
     val bodyFontSize = settings.fontSize.sizeSp.sp
     val baseBodyStyle = MochiTheme.textStyles.body
-    val bodyStyle = remember(baseBodyStyle, fontFamily, bodyFontSize, colorScheme.onSurface) {
+    val previewLineHeight = bodyFontSize.value * settings.lineSpacing.multiplier
+    val bodyStyle = remember(baseBodyStyle, fontFamily, bodyFontSize, previewLineHeight, colorScheme.onSurface) {
         baseBodyStyle.copy(
             fontFamily = fontFamily,
             fontSize = bodyFontSize,
-            lineHeight = (bodyFontSize.value * 1.65f).sp,
+            lineHeight = previewLineHeight.sp,
             letterSpacing = 0.sp,
             color = colorScheme.onSurface,
         )
@@ -746,13 +800,15 @@ private fun PreviewPane(
                     modifier = Modifier.padding(bottom = 6.dp).onSizeChanged { onTitleSize(it.height) },
                 )
             }
-            item(key = "meta") {
-                Text(
-                    text = wordCountLabel(body),
-                    style = MochiTheme.textStyles.footnote,
-                    color = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 18.dp),
-                )
+            if (settings.showWordCount) {
+                item(key = "meta") {
+                    Text(
+                        text = wordCountLabel(body),
+                        style = MochiTheme.textStyles.footnote,
+                        color = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 18.dp),
+                    )
+                }
             }
             item(key = "content") {
                 if (body.isNotBlank()) {
