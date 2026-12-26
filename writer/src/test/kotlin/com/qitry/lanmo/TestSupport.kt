@@ -22,7 +22,7 @@ internal class MemoryFolderStore(
 
     override val reference: String = "memory://$displayName"
 
-    override fun listMarkdown(): List<FolderFile> = files.values.toList()
+    override fun listMarkdown(): List<FolderFile> = files.values.filter { it.name.endsWith(".md", ignoreCase = true) }
 
     override fun read(id: String): String? = contents[id]
 

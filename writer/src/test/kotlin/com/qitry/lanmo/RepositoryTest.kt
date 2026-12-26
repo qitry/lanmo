@@ -233,7 +233,7 @@ class RepositoryTest {
         assertTrue(entries.containsKey("第一篇.md"))
         assertTrue(entries.containsKey("第二篇.md"))
         assertTrue(entries.containsKey("lanmo-backup.json"))
-        assertEquals("正文一", entries["第一篇.md"]?.toString(Charsets.UTF_8))
+        assertEquals("# 第一篇\n\n正文一", entries["第一篇.md"]?.toString(Charsets.UTF_8))
         val meta = entries["lanmo-backup.json"]?.toString(Charsets.UTF_8).orEmpty()
         assertTrue(meta.contains("\"mode\": \"folder\""))
         assertTrue(meta.contains("第一篇"))
