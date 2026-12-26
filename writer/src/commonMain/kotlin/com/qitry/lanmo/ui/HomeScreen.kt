@@ -7,11 +7,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -407,32 +409,34 @@ private fun SettingsMainScreen(
         append(settings.topBarEdge.label)
     }
     MochiCompactTitleScaffold(title = "设置") {
-        Column(
-            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(88.dp).clip(MochiRoundedRectangle(24.dp)).background(cs.primary),
+                Modifier.size(64.dp).clip(MochiRoundedRectangle(18.dp)).background(cs.primary),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = "墨",
-                    style = ts.largeTitle.copy(fontSize = 44.sp, lineHeight = 50.sp, fontWeight = FontWeight.Bold),
+                    style = ts.largeTitle.copy(fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold),
                     color = cs.onPrimary,
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "蓝墨",
-                style = ts.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = cs.onSurface,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "版本 $LanMoVersion",
-                style = ts.footnote,
-                color = cs.onSurfaceVariant,
-            )
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(
+                    text = "蓝墨",
+                    style = ts.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = cs.onSurface,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "本地 Markdown 写作 · v$LanMoVersion",
+                    style = ts.footnote,
+                    color = cs.onSurfaceVariant,
+                )
+            }
         }
         MochiListSection(header = "设置") {
             SettingsNavRow("主题设置", themeSummary, "palette") { onOpen("theme") }
