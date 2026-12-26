@@ -3,11 +3,15 @@
 
 package com.qitry.lanmo
 
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -163,6 +167,22 @@ class LanMoScreenshotTest {
     fun editorPreviewLight() {
         capture("editor-preview-light", route = { "${EditorRoutePrefix}${it.codeId}" }) {
             rule.onNodeWithContentDescription("预览").performClick()
+        }
+    }
+
+    @Test
+    fun editorScrolledTitleLight() {
+        capture("editor-scrolled-title-light", route = { "${EditorRoutePrefix}${it.pinnedId}" }) {
+            rule.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        }
+    }
+
+    @Test
+    fun editorRichScrolledLight() {
+        capture("editor-rich-scrolled-light", route = { "${EditorRoutePrefix}${it.richId}" }) {
+            rule.onNodeWithContentDescription("预览").performClick()
+            rule.waitForIdle()
+            rule.onNode(hasScrollAction()).performTouchInput { swipeUp() }
         }
     }
 

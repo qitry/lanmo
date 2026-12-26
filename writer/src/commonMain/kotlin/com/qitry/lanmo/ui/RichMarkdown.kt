@@ -1053,29 +1053,25 @@ private fun MarkdownImage(
     compact: Boolean = false,
 ) {
     val colors = ctx.colors
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, url, ctx.folder) {
-        value = withContext(Dispatchers.Default) {
-            runCatching {
-                val bytes: ByteArray? = when {
-                    url.startsWith("data:", ignoreCase = true) -> {
-                        val comma = url.indexOf(',')
-                        if (comma > 0 && url.substring(0, comma).contains(";base64", ignoreCase = true)) {
-                            decodeBase64(url.substring(comma + 1))
-                        } else {
-                            null
+    val immediate = remember(url) { if (url.startsWith("data:", ignoreCase = true)) decodeDataUri(url) else null }
+    val bitmap by produceState<ImageBitmap?>(initialValue = immediate, url, ctx.folder) {
+        if (value == null) {
+            value = withContext(Dispatchers.Default) {
+                runCatching {
+                    val bytes: ByteArray? = when {
+                        url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true) ||
+                            url.startsWith("file://", ignoreCase = true) || url.startsWith("content://", ignoreCase = true) -> {
+                            ctx.platform?.fetchBytes(url)
+                        }
+                        url.startsWith("data:", ignoreCase = true) -> null
+                        else -> {
+                            val path = url.substringBefore('?').substringBefore('#').removePrefix("./").replace("%20", " ")
+                            ctx.folder?.readBytes(path)
                         }
                     }
-                    url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true) ||
-                        url.startsWith("file://", ignoreCase = true) || url.startsWith("content://", ignoreCase = true) -> {
-                        ctx.platform?.fetchBytes(url)
-                    }
-                    else -> {
-                        val path = url.substringBefore('?').substringBefore('#').removePrefix("./").replace("%20", " ")
-                        ctx.folder?.readBytes(path)
-                    }
-                }
-                bytes?.let { decodeImageBytes(it) }
-            }.getOrNull()
+                    bytes?.let { decodeImageBytes(it) }
+                }.getOrNull()
+            }
         }
     }
     if (bitmap == null) {
@@ -1095,7 +1091,7 @@ private fun MarkdownImage(
             }
             if (!compact) {
                 BasicText(
-                    text = url,
+                    text = if (url.startsWith("data:", ignoreCase = true)) "图片数据无法解码" else url,
                     style = ctx.body.copy(fontSize = 11.sp, color = colors.onSurfaceVariant.copy(alpha = 0.75f), fontFamily = ctx.fonts.mono),
                 )
             }
@@ -1134,4 +1130,14 @@ private fun MarkdownImage(
             )
         }
     }
+}
+
+private fun decodeDataUri(url: String): ImageBitmap? {
+    if (!url.startsWith("data:", ignoreCase = true)) return null
+    val comma = url.indexOf(',')
+    if (comma <= 0) return null
+    val header = url.substring(0, comma)
+    if (!header.contains(";base64", ignoreCase = true)) return null
+    val bytes = decodeBase64(url.substring(comma + 1)) ?: return null
+    return runCatching { decodeImageBytes(bytes) }.getOrNull()
 }

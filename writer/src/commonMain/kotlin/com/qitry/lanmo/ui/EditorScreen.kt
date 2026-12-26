@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -134,6 +135,8 @@ internal fun EditorScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var lastActionIndex by rememberSaveable { mutableStateOf(0) }
+    var editTitleHeightPx by remember { mutableStateOf(0) }
+    var previewTitleHeightPx by remember { mutableStateOf(0) }
 
     val settings = settingsState.value
     val fileMode = repository.isFileMode
@@ -374,6 +377,7 @@ internal fun EditorScreen(
                                 listState = editListState,
                                 topPadding = 20.dp,
                                 bottomPadding = 120.dp,
+                                onTitleSize = { editTitleHeightPx = it },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -388,6 +392,7 @@ internal fun EditorScreen(
                                 listState = previewListState,
                                 topPadding = 20.dp,
                                 bottomPadding = 120.dp,
+                                onTitleSize = { previewTitleHeightPx = it },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -403,6 +408,7 @@ internal fun EditorScreen(
                         listState = previewListState,
                         topPadding = topInset + barHeight + 12.dp,
                         bottomPadding = 36.dp,
+                        onTitleSize = { previewTitleHeightPx = it },
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
@@ -416,21 +422,19 @@ internal fun EditorScreen(
                         listState = editListState,
                         topPadding = topInset + barHeight + 12.dp,
                         bottomPadding = quickBarHeight + 64.dp,
+                        onTitleSize = { editTitleHeightPx = it },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
 
             // 悬浮的顶栏按钮：不画实色底，背后内容由全局顶栏样式（默认纯透明渐进模糊）处理
-            val density = LocalDensity.current
-            val barBottomPx = with(density) { (topInset + barHeight).toPx() }
-            val barTitleAlpha by remember(activeList, barBottomPx) {
+            val titleHeightPx = if (!expanded && previewMode) previewTitleHeightPx else editTitleHeightPx
+            val barTitleAlpha by remember(activeList, titleHeightPx) {
                 derivedStateOf {
-                    val first = activeList.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@derivedStateOf 0f
-                    if (first.index > 0) 1f else {
-                        val overlap = (first.offset + first.size - barBottomPx) / first.size.coerceAtLeast(1)
-                        (1f - overlap).coerceIn(0f, 1f)
-                    }
+                    if (activeList.firstVisibleItemIndex > 0) return@derivedStateOf 1f
+                    val threshold = titleHeightPx * 0.8f
+                    if (threshold <= 0f) 0f else (activeList.firstVisibleItemScrollOffset / threshold).coerceIn(0f, 1f)
                 }
             }
             val animatedTitleAlpha by animateFloatAsState(barTitleAlpha, label = "editorBarTitle")
@@ -643,6 +647,7 @@ private fun EditorPane(
     listState: LazyListState,
     topPadding: Dp,
     bottomPadding: Dp,
+    onTitleSize: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MochiTheme.colorScheme
@@ -658,7 +663,7 @@ private fun EditorPane(
                 textStyle = titleStyle,
                 singleLine = true,
                 cursorBrush = SolidColor(colorScheme.primary),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().onSizeChanged { onTitleSize(it.height) },
                 decorationBox = { innerTextField ->
                     Box {
                         if (titleValue.text.isEmpty()) {
@@ -710,6 +715,7 @@ private fun PreviewPane(
     listState: LazyListState,
     topPadding: Dp,
     bottomPadding: Dp,
+    onTitleSize: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MochiTheme.colorScheme
@@ -737,7 +743,7 @@ private fun PreviewPane(
                     text = title.trim().ifEmpty { "无标题" },
                     style = MochiTheme.textStyles.largeTitle,
                     color = colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 6.dp),
+                    modifier = Modifier.padding(bottom = 6.dp).onSizeChanged { onTitleSize(it.height) },
                 )
             }
             item(key = "meta") {
