@@ -3,7 +3,7 @@
 基于 [Mochi Compose](https://github.com/feice11/mochi-compose) 的 Markdown 写作应用，支持安卓、桌面端（Windows、macOS、Linux）和网页。
 
 - 在线使用：<https://qitry.github.io/lanmo/>
-- 安卓安装包与桌面端压缩包：在 GitHub Actions 里打开最近一次 `LanMo` 工作流，下载 `lanmo-apk` 或 `lanmo-desktop-*` 产物。
+- 安装包下载：[Releases](https://github.com/qitry/lanmo/releases/latest)（安卓 APK，Windows、macOS、Linux 桌面端）；每次构建的产物也能在 GitHub Actions 的 `LanMo` 工作流里下载。
 
 ## 平台支持
 
