@@ -78,6 +78,7 @@ internal class SeededFixture(
     val thirdId: String,
     val codeId: String,
     val richId: String,
+    val longId: String,
     val folder: MemoryFolderStore?,
 ) {
     val folderMode: Boolean get() = folder != null
@@ -154,6 +155,8 @@ sequenceDiagram
 ```
 """
 
+private const val LongTitle = "这是一个非常非常长的文章标题用来验证居中标题省略号显示效果不会向右溢出"
+
 /** 网页端（本地存储）的三篇文稿：一篇置顶的读书笔记、一篇写作计划和欢迎文稿。 */
 internal fun localFixture(dark: Boolean = false, onboarded: Boolean = true): SeededFixture {
     val store = MemoryStore()
@@ -175,9 +178,12 @@ internal fun localFixture(dark: Boolean = false, onboarded: Boolean = true): See
     clock += 60_000
     val rich = repo.createDocument()!!
     repo.updateContent(rich.id, "公式与图表", RichSample)
+    clock += 60_000
+    val long = repo.createDocument()!!
+    repo.updateContent(long.id, LongTitle, PinnedNote)
     repo.togglePinned(pinned.id)
     repo.persistDocuments()
-    return SeededFixture(store, welcome.id, pinned.id, third.id, code.id, rich.id, folder = null)
+    return SeededFixture(store, welcome.id, pinned.id, third.id, code.id, rich.id, long.id, folder = null)
 }
 
 /** 客户端文件模式的三篇文稿，保存在内存文件夹里。 */
@@ -197,6 +203,8 @@ internal fun folderFixture(dark: Boolean = false, onboarded: Boolean = true): Se
     folder.create("代码示例.md", CodeSample)
     clock += 60_000
     folder.create("公式与图表.md", RichSample)
+    clock += 60_000
+    folder.create("$LongTitle.md", PinnedNote)
     return SeededFixture(
         store = store,
         welcomeId = "欢迎使用蓝墨.md",
@@ -204,6 +212,7 @@ internal fun folderFixture(dark: Boolean = false, onboarded: Boolean = true): Se
         thirdId = "写作计划.md",
         codeId = "代码示例.md",
         richId = "公式与图表.md",
+        longId = "$LongTitle.md",
         folder = folder,
     )
 }

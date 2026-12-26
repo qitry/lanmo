@@ -194,6 +194,15 @@ class LanMoScreenshotTest {
     }
 
     @Test
+    fun editorLongTitleLight() {
+        capture("editor-long-title-light", route = { "${EditorRoutePrefix}${it.longId}" }) {
+            rule.onNodeWithContentDescription("预览").performClick()
+            rule.waitForIdle()
+            rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp() }
+        }
+    }
+
+    @Test
     fun editorLineNumbersLight() {
         capture(
             "editor-line-numbers-light",

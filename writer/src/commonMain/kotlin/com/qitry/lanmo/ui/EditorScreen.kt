@@ -73,6 +73,7 @@ import com.qitry.lanmo.DocumentRepository
 import com.qitry.lanmo.EditorHistory
 import com.qitry.lanmo.ExportResult
 import com.qitry.lanmo.FolderStore
+import com.qitry.lanmo.LanMoBackHandler
 import com.qitry.lanmo.LocalWriterFonts
 import com.qitry.lanmo.MarkdownAction
 import com.qitry.lanmo.RenameResult
@@ -507,7 +508,6 @@ internal fun EditorScreen(
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            softWrap = false,
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .fillMaxWidth()
@@ -841,7 +841,7 @@ private fun LineNumberedBody(
                             style = bodyStyle.copy(
                                 fontFamily = fonts.mono,
                                 fontSize = (bodyFontSize.value * 0.72f).sp,
-                                lineHeight = lineHeightDp,
+                                lineHeight = bodyStyle.lineHeight,
                                 color = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                             ),
                         )

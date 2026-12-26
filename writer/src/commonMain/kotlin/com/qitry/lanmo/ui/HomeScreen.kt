@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,7 @@ import com.qitry.lanmo.DocumentRepository
 import com.qitry.lanmo.EditorFontSize
 import com.qitry.lanmo.EditorPadding
 import com.qitry.lanmo.FontChoice
+import com.qitry.lanmo.LanMoBackHandler
 import com.qitry.lanmo.LanMoVersion
 import com.qitry.lanmo.LineSpacing
 import com.qitry.lanmo.PaletteChoice
