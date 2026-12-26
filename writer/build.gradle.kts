@@ -19,7 +19,7 @@ android {
         applicationId = "com.qitry.lanmo"
         minSdk = 23
         targetSdk = 35
-        versionCode = (🔒env_secret_1🔓"LANMO_VERSION_CODE") ?: "1").toInt()
+        versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
