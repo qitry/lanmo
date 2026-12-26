@@ -353,7 +353,7 @@ private fun FlowChartView(graph: FlowGraph, modifier: Modifier = Modifier) {
         var totalHeight = 0f
         if (!graph.leftToRight) {
             val rowWidths = byLayer.map { row ->
-                row.sumOf { measured.getValue(it.id).let { m -> m.second.toFloat() } } + nodeGap * (row.size - 1).coerceAtLeast(0)
+                row.sumOf { measured.getValue(it.id).second.toDouble() }.toFloat() + nodeGap * (row.size - 1).coerceAtLeast(0)
             }
             totalWidth = rowWidths.maxOrNull() ?: 0f
             var y = 0f
@@ -371,7 +371,7 @@ private fun FlowChartView(graph: FlowGraph, modifier: Modifier = Modifier) {
             totalHeight = (y - layerGap).coerceAtLeast(0f)
         } else {
             val columnHeights = byLayer.map { column ->
-                column.sumOf { measured.getValue(it.id).let { m -> m.third.toFloat() } } + nodeGap * (column.size - 1).coerceAtLeast(0)
+                column.sumOf { measured.getValue(it.id).third.toDouble() }.toFloat() + nodeGap * (column.size - 1).coerceAtLeast(0)
             }
             totalHeight = columnHeights.maxOrNull() ?: 0f
             var x = 0f
