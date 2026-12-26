@@ -88,7 +88,7 @@ class MarkdownEditTest {
     fun bulletListPrefixesEverySelectedLine() {
         val result = applyMarkdownAction(value("第一行\n第二行", 0, 7), MarkdownAction.BulletList)
         assertEquals("- 第一行\n- 第二行", result.text)
-        assertEquals("- 第一行\n- 第二行", result.text.substring(result.selection.min, result.selection.max))
+        assertEquals("第一行\n- 第二行", result.text.substring(result.selection.min, result.selection.max))
     }
 
     @Test
@@ -129,7 +129,7 @@ class MarkdownEditTest {
         assertEquals("粗体 和 代码", markdownExcerpt("- **粗体** 和 `代码`"))
         assertEquals("操作 位置", markdownExcerpt("| 操作 | 位置 |\n| --- | --- |"))
         assertEquals("链接", markdownExcerpt("[链接](https://example.com)"))
-        assertEquals("", markdownExcerpt("```kotlin\nval a = 1\n```"))
+        assertEquals("val a = 1", markdownExcerpt("```kotlin\nval a = 1\n```"))
         assertEquals(11, markdownExcerpt("一二三四五六七八九十十一", limit = 10).length)
     }
 

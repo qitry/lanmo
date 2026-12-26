@@ -42,13 +42,11 @@ private fun wallClock(): Double = js("Date.now()")
 
 internal fun nowMillis(): Long = wallClock().toLong()
 
-private fun dateField(millis: Long, index: Int): Int {
-    val time = millis.toDouble()
-    val value: Double = js(
-        "(() => { const d = new Date(time); return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()][index]; })()",
-    )
-    return value.toInt()
-}
+private fun datePart(time: Double, index: Int): Double = js(
+    "(() => { const d = new Date(time); return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()][index]; })()",
+)
+
+private fun dateField(millis: Long, index: Int): Int = datePart(millis.toDouble(), index).toInt()
 
 internal fun formatUpdatedTime(millis: Long, now: Long): String {
     val year = dateField(millis, 0)
@@ -71,6 +69,28 @@ internal fun formatUpdatedTime(millis: Long, now: Long): String {
     }
 }
 
+private fun clipboardWrite(text: String): Boolean =
+    js("navigator.clipboard ? (navigator.clipboard.writeText(text).catch(() => {}), true) : false")
+
+private fun downloadMarkdown(fileName: String, content: String): Boolean = js(
+    """(() => {
+        try {
+            const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    })()""",
+)
+
 @Composable
 internal fun rememberWriterStore(): WriterStore = remember { WebWriterStore() }
 
@@ -88,28 +108,8 @@ internal fun rememberWriterPlatform(): WriterPlatform = remember { WebWriterPlat
 private class WebWriterPlatform : WriterPlatform {
     override val versionName: String = LanMoVersion
 
-    override fun copyText(text: String): Boolean =
-        js("navigator.clipboard ? (navigator.clipboard.writeText(text).catch(() => {}), true) : false")
+    override fun copyText(text: String): Boolean = clipboardWrite(text)
 
-    override fun exportMarkdown(fileName: String, content: String): ExportResult {
-        val saved: Boolean = js(
-            """(() => {
-                try {
-                    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = fileName;
-                    document.body.appendChild(a);
-                    a.click();
-                    a.remove();
-                    setTimeout(() => URL.revokeObjectURL(url), 1000);
-                    return true;
-                } catch (e) {
-                    return false;
-                }
-            })()""",
-        )
-        return if (saved) ExportResult.Saved else ExportResult.Failed
-    }
+    override fun exportMarkdown(fileName: String, content: String): ExportResult =
+        if (downloadMarkdown(fileName, content)) ExportResult.Saved else ExportResult.Failed
 }

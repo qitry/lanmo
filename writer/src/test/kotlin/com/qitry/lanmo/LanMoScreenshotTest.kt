@@ -5,7 +5,6 @@ package com.qitry.lanmo
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -66,14 +65,14 @@ class LanMoScreenshotTest {
     @Test
     fun settingsLight() {
         capture("settings-light") {
-            rule.onNodeWithText("设置").performClick()
+            rule.onNodeWithContentDescription("设置").performClick()
         }
     }
 
     @Test
     fun settingsDark() {
         capture("settings-dark", dark = true) {
-            rule.onNodeWithText("设置").performClick()
+            rule.onNodeWithContentDescription("设置").performClick()
         }
     }
 
