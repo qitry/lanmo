@@ -172,7 +172,7 @@ class LanMoScreenshotTest {
     @Test
     fun editorScrolledTitleLight() {
         capture("editor-scrolled-title-light", route = { "${EditorRoutePrefix}${it.pinnedId}" }) {
-            rule.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+            rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp() }
         }
     }
 
@@ -181,7 +181,7 @@ class LanMoScreenshotTest {
         capture("editor-rich-scrolled-light", route = { "${EditorRoutePrefix}${it.richId}" }) {
             rule.onNodeWithContentDescription("预览").performClick()
             rule.waitForIdle()
-            rule.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+            rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp() }
         }
     }
 
