@@ -113,9 +113,14 @@ internal fun AboutScreen(onBack: () -> Unit) {
                     }
                 },
             )
-            AboutLinkRow("GitHub", "qitry", "code") { openUrl("https://github.com/qitry") }
-            AboutLinkRow("邮箱", "lyl518@outlook.com", "mail") { openUrl("mailto:lyl518@outlook.com") }
-            AboutLinkRow("急事预约邮箱", "muse-pl2d@muse.ai", "mail") { openUrl("mailto:muse-pl2d@muse.ai") }
+            AboutLinkRow("GitHub", value = "qitry", icon = "code") { openUrl("https://github.com/qitry") }
+            AboutLinkRow("邮箱", value = "lyl518@outlook.com", icon = "mail") { openUrl("mailto:lyl518@outlook.com") }
+            AboutLinkRow(
+                title = "急事预约邮箱",
+                value = null,
+                subtitle = "muse-pl2d@muse.ai",
+                icon = "mail",
+            ) { openUrl("mailto:muse-pl2d@muse.ai") }
         }
 
         Text(
@@ -130,14 +135,16 @@ internal fun AboutScreen(onBack: () -> Unit) {
 @Composable
 private fun AboutLinkRow(
     title: String,
-    value: String,
+    value: String?,
     icon: String,
+    subtitle: String? = null,
     onClick: () -> Unit,
 ) {
     val cs = MochiTheme.colorScheme
     MochiListRow(
         title = title,
         value = value,
+        subtitle = subtitle,
         onClick = onClick,
         chevron = true,
         leadingStyle = MochiListLeadingStyle.Tile,
