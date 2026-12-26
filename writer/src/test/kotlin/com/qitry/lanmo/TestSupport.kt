@@ -180,7 +180,7 @@ internal fun localFixture(dark: Boolean = false, onboarded: Boolean = true): See
     repo.updateContent(rich.id, "公式与图表", RichSample)
     clock += 60_000
     val long = repo.createDocument()!!
-    repo.updateContent(long.id, LongTitle, PinnedNote)
+    repo.updateContent(long.id, LongTitle, RichSample)
     repo.togglePinned(pinned.id)
     repo.persistDocuments()
     return SeededFixture(store, welcome.id, pinned.id, third.id, code.id, rich.id, long.id, folder = null)
@@ -204,7 +204,7 @@ internal fun folderFixture(dark: Boolean = false, onboarded: Boolean = true): Se
     clock += 60_000
     folder.create("公式与图表.md", RichSample)
     clock += 60_000
-    folder.create("$LongTitle.md", PinnedNote)
+    folder.create("$LongTitle.md", RichSample)
     return SeededFixture(
         store = store,
         welcomeId = "欢迎使用蓝墨.md",
