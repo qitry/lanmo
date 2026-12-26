@@ -18,7 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import ui.feice.mochi.theme.MochiDefaults
 
 /** 预热最多占用的时间。慢的设备到点就进入界面，不为预热一直等。 */
-private const val WarmUpMillis = 2500L
+private const val WarmUpMillis = 4000L
 
 /** 依次打开的页面，合起来用到大部分控件和着色器。 */
 private val warmUpRoutes = listOf("button", "segmented", "slider", "dropdown", "list")
@@ -32,9 +32,10 @@ internal fun WarmUp(onFinished: () -> Unit) {
     val finished = rememberUpdatedState(onFinished)
     val ready = remember { CompletableDeferred<DemoNavigation>() }
     LaunchedEffect(ready) {
+        val navigation = ready.await()
+        // 第一帧要编译一批着色器，可能占用两秒，不算在预热时间里
+        frames(4)
         withTimeoutOrNull(WarmUpMillis) {
-            val navigation = ready.await()
-            frames(4)
             repeat(12) {
                 wheelCanvas(if (it < 6) 120.0 else -120.0)
                 frames(2)
