@@ -41,8 +41,10 @@ class LanMoScreenshotTest {
         openFolder: Boolean = true,
         fixture: SeededFixture = if (web) localFixture(dark) else folderFixture(dark),
         route: (SeededFixture) -> String = { HomeRoute },
+        manualClock: Boolean = false,
         interact: (SeededFixture) -> Unit = {},
     ) {
+        if (manualClock) rule.mainClock.autoAdvance = false
         rule.setContent {
             LanMoApp(
                 store = fixture.store,
@@ -52,10 +54,16 @@ class LanMoScreenshotTest {
                 initialFolder = if (folderMode && openFolder) fixture.folder else null,
             )
         }
-        rule.waitForIdle()
-        interact(fixture)
-        rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(1500)
+        if (manualClock) {
+            rule.mainClock.advanceTimeBy(3600)
+            interact(fixture)
+            rule.mainClock.advanceTimeBy(600)
+        } else {
+            rule.waitForIdle()
+            interact(fixture)
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeBy(1500)
+        }
         rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png", Options)
     }
 
@@ -82,7 +90,7 @@ class LanMoScreenshotTest {
 
     @Test
     fun onboardingWelcomeLight() {
-        capture("onboarding-welcome-light", fixture = folderFixture(onboarded = false))
+        capture("onboarding-welcome-light", fixture = folderFixture(onboarded = false), manualClock = true)
     }
 
     @Test
@@ -118,6 +126,7 @@ class LanMoScreenshotTest {
             "web-onboarding-welcome-light",
             web = true,
             fixture = localFixture(onboarded = false),
+            manualClock = true,
         )
     }
 

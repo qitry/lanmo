@@ -98,7 +98,11 @@ private const val PlanNote = "这个月写完三篇长文：\n\n- [x] 编辑器�
 
 private const val CodeSample = """# 代码示例
 
-一段行内代码 `let answer = 42`，以及一个 Kotlin 代码块：
+行内公式 ${'$'}E = mc^2${'$'}，行内代码 `let answer = 42`。
+
+${'$'}${'$'}
+\frac{a+b}{2} \ge \sqrt{ab}
+${'$'}${'$'}
 
 ```kotlin
 fun greet(name: String): String {
@@ -111,6 +115,12 @@ fun greet(name: String): String {
 | 快捷键 | 作用 |
 | --- | --- |
 | Ctrl+B | 粗体 |
+
+```mermaid
+flowchart LR
+    A[开始] --> B{检查}
+    B -->|通过| C[发布]
+```
 """
 
 /** 网页端（本地存储）的三篇文稿：一篇置顶的读书笔记、一篇写作计划和欢迎文稿。 */

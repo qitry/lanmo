@@ -895,41 +895,42 @@ private fun TableView(node: ASTNode, ctx: RenderContext) {
     if (rows.isEmpty()) return
     val columns = alignments.size.coerceAtLeast(1)
     val scroll = rememberScrollState()
-    val density = LocalDensity.current
-    val minWidth = with(density) { (columns * 110).dp }
-    Box(Modifier.fillMaxWidth().horizontalScroll(scroll)) {
-        val tableModifier = if (columns > 3) Modifier.width(minWidth) else Modifier.fillMaxWidth()
-        Column(
-            tableModifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(colors.surfaceContainerLow),
-        ) {
-            rows.forEachIndexed { rowIndex, row ->
-                val cells = row.children.filter { it.type == GFMTokenTypes.CELL }
-                val isHeader = row.type == GFMElementTypes.HEADER
-                Row(Modifier.fillMaxWidth().background(if (isHeader) colors.surfaceContainerHigh else Color.Transparent)) {
-                    for (column in 0 until columns) {
-                        val cell = cells.getOrNull(column)
-                        val align = alignments.getOrNull(column) ?: TextAlign.Start
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                        ) {
-                            if (cell != null) {
-                                val segments = inlineSegments(cell.children, ctx)
-                                val style = if (isHeader) {
-                                    ctx.body.copy(fontWeight = FontWeight.SemiBold, textAlign = align, color = colors.onSurface)
-                                } else {
-                                    ctx.body.copy(textAlign = align, color = colors.onSurface)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val tableWidth = maxOf(maxWidth, (columns * 110).dp)
+        Box(Modifier.fillMaxWidth().horizontalScroll(scroll)) {
+            Column(
+                Modifier
+                    .width(tableWidth)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.surfaceContainerLow),
+            ) {
+                rows.forEachIndexed { rowIndex, row ->
+                    val cells = row.children.filter { it.type == GFMTokenTypes.CELL }
+                    val isHeader = row.type == GFMElementTypes.HEADER
+                    Row(Modifier.fillMaxWidth().background(if (isHeader) colors.surfaceContainerHigh else Color.Transparent)) {
+                        for (column in 0 until columns) {
+                            val cell = cells.getOrNull(column)
+                            val align = alignments.getOrNull(column) ?: TextAlign.Start
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                            ) {
+                                if (cell != null) {
+                                    val segments = inlineSegments(cell.children, ctx)
+                                    val style = if (isHeader) {
+                                        ctx.body.copy(fontWeight = FontWeight.SemiBold, textAlign = align, color = colors.onSurface)
+                                    } else {
+                                        ctx.body.copy(textAlign = align, color = colors.onSurface)
+                                    }
+                                    InlineSegmentsView(segments, style, ctx)
                                 }
-                                InlineSegmentsView(segments, style, ctx)
                             }
                         }
                     }
-                }
-                if (rowIndex < rows.lastIndex) {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outlineVariant.copy(alpha = 0.6f)))
+                    if (rowIndex < rows.lastIndex) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outlineVariant.copy(alpha = 0.6f)))
+                    }
                 }
             }
         }

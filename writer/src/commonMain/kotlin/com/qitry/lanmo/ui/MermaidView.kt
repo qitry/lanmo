@@ -202,55 +202,35 @@ private fun parseFlowchart(code: String): FlowGraph? {
             parseNodeToken(line.trimEnd(';'), nodes)
             continue
         }
-        var cursor = 0
-        var previous: FlowNode? = null
-        var pendingLabel: String? = null
-        for ((i, match) in arrowMatches.withIndex()) {
-            val token = line.substring(cursor, match.range.first)
-            var tokenText = token.trim()
-            if (tokenText.startsWith("|")) {
-                val end = tokenText.indexOf('|', 1)
-                if (end > 1) {
-                    pendingLabel = tokenText.substring(1, end).trim()
-                    tokenText = tokenText.substring(end + 1).trim()
+        var currentNode = parseNodeToken(line.substring(0, arrowMatches[0].range.first), nodes)
+        for ((index, match) in arrowMatches.withIndex()) {
+            val dashed = match.groupValues[1].startsWith("-.")
+            var pos = match.range.last + 1
+            while (pos < line.length && line[pos].isWhitespace()) pos++
+            var label: String? = null
+            if (pos < line.length && line[pos] == '|') {
+                val close = line.indexOf('|', pos + 1)
+                if (close > pos) {
+                    label = line.substring(pos + 1, close).trim()
+                    pos = close + 1
                 }
             }
-            val node = parseNodeToken(tokenText, nodes)
-            if (previous != null && node != null) {
-                edges += FlowEdge(previous.id, node.id, pendingLabel, match.groupValues[1].startsWith("-."))
+            val nextEnd = arrowMatches.getOrNull(index + 1)?.range?.first ?: line.length
+            val nextNode = parseNodeToken(line.substring(pos, nextEnd), nodes)
+            if (currentNode != null && nextNode != null) {
+                edges += FlowEdge(currentNode.id, nextNode.id, label, dashed)
             }
-            pendingLabel = null
-            // 箭头后面的 |label| 属于这条边
-            val arrowEnd = match.range.last + 1
-            val rest = line.substring(arrowEnd)
-            if (rest.trimStart().startsWith("|")) {
-                val start = arrowEnd + rest.indexOf('|')
-                val end = line.indexOf('|', start + 1)
-                if (end > start) pendingLabel = line.substring(start + 1, end).trim()
-            }
-            previous = node
-            cursor = arrowEnd
-            // 跳过紧跟的 |label|
-            val afterArrow = line.substring(cursor)
-            val trimmedStart = afterArrow.indexOfFirst { !it.isWhitespace() }
-            if (trimmedStart >= 0 && afterArrow[trimmedStart] == '|') {
-                val close = line.indexOf('|', cursor + trimmedStart + 1)
-                if (close > 0) cursor = close + 1
-            }
+            currentNode = nextNode
         }
     }
     if (nodes.isEmpty()) return null
-    // 清理未使用的 pending 逻辑后，确保每条边的 label 都在解析时被记录
-    val fixedEdges = fixEdgeLabels(edges, lines)
-    return FlowGraph(leftToRight, reverse, nodes.values.toList(), fixedEdges)
+    return FlowGraph(leftToRight, reverse, nodes.values.toList(), edges)
 }
-
-private fun fixEdgeLabels(edges: List<FlowEdge>, @Suppress("UNUSED_PARAMETER") lines: List<String>): List<FlowEdge> = edges
 
 private fun parseSequence(code: String): SequenceDiagram? {
     val participants = LinkedHashMap<String, String>()
     val messages = ArrayList<SequenceMessage>()
-    val messagePattern = Regex("^([A-Za-z0-9_\\-]+)\\s*(-?>>?|--?x|--?\\))\\s*([A-Za-z0-9_\\-]+)\\s*:\\s*(.*)$")
+    val messagePattern = Regex("^([A-Za-z0-9_\\-]+)\\s*(-+>>?|-+x|-+\\))\\s*([A-Za-z0-9_\\-]+)\\s*:\\s*(.*)$")
     for (raw in code.replace("\r\n", "\n").lines().drop(1)) {
         val line = raw.trim()
         if (line.isEmpty() || line.startsWith("%%") || line.startsWith("sequenceDiagram")) continue
