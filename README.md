@@ -1,20 +1,21 @@
 # 蓝墨
 
-基于 [Mochi Compose](https://github.com/feice11/mochi-compose) 的 Markdown 写作应用，支持安卓、桌面端（Windows、macOS、Linux）和网页。
+基于 [Mochi Compose](https://github.com/feice11/mochi-compose) 的 Markdown 写作应用，支持安卓、桌面端（Windows、Linux）和网页；macOS 需要自行构建。
 
 - 在线使用：<https://qitry.github.io/lanmo/>
-- 安装包下载：[Releases](https://github.com/qitry/lanmo/releases/latest)（安卓 APK，Windows、macOS、Linux 桌面端）；每次构建的产物也能在 GitHub Actions 的 `LanMo` 工作流里下载。
+- 安装包下载：[Releases](https://github.com/qitry/lanmo/releases/latest)（安卓 APK，Windows、Linux 桌面端）；每次构建的产物也能在 GitHub Actions 的 `LanMo` 工作流里下载。
 
 ## 平台支持
 
 | 平台 | 用法 |
 | --- | --- |
 | Android | 安装 Release 里的 APK |
-| Windows、macOS、Linux | 下载对应桌面端压缩包，解压后运行 `LanMo` |
+| Windows、Linux | 下载对应桌面端压缩包，解压后运行 `LanMo` |
+| macOS | 暂不提供预构建包：GitHub 免费 macOS runner 排队不稳定，macOS 用户需要在本机自行构建（见下方「构建」） |
 | 网页、iPhone、iPad | 打开 <https://qitry.github.io/lanmo/>；Safari 里「添加到主屏幕」后以独立窗口运行，首次打开后支持离线 |
 | 鸿蒙 | HarmonyOS 4 及更早版本可直接安装安卓 APK；HarmonyOS NEXT 在浏览器打开网页版并添加到桌面 |
 
-目前没有原生 iOS 与 HarmonyOS NEXT 安装包。Mochi Compose 只提供 Android 与桌面端目标，iOS 需要先补齐组件库的平台实现；HarmonyOS NEXT 不运行安卓应用。网页版已带 manifest 与离线缓存，可以先在这两个平台上使用。
+目前没有原生 iOS 与 HarmonyOS NEXT 安装包，也没有 macOS 预构建包（缺少稳定的 macOS runner）。Mochi Compose 只提供 Android 与桌面端目标，iOS 需要先补齐组件库的平台实现；HarmonyOS NEXT 不运行安卓应用。网页版已带 manifest 与离线缓存，可以先在这两个平台上使用。
 
 ## 功能
 
@@ -70,7 +71,7 @@
 
 构建全部在 GitHub Actions 中完成：
 
-- `LanMo`：运行单元测试与 Robolectric / Roborazzi 截图，构建 debug APK，并打包 Linux、Windows、macOS 桌面端。
+- `LanMo`：运行单元测试与 Robolectric / Roborazzi 截图，构建 debug APK，并打包 Linux、Windows 桌面端。
 - `LanMo Web`：编译 WebAssembly 版本并部署到 GitHub Pages。
 
 本地命令（需要 JDK 21 与 Android SDK）：
@@ -78,7 +79,7 @@
 ```bash
 ./gradlew :writer:recordRoborazziDebug        # 单元测试与界面截图
 ./gradlew :writer:assembleDebug               # 安卓 debug APK
-./gradlew :writer-desktop:createDistributable # 当前系统的桌面端
+./gradlew :writer-desktop:createDistributable # 当前系统的桌面端（macOS 用户在 macOS 上执行这条即可）
 ./gradlew -Pmochi.web :writer-web:wasmJsBrowserDistribution # 网页端
 ```
 
