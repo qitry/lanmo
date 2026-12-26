@@ -165,3 +165,7 @@ To refresh these subsets after a translation change, use fontTools 4.63.0 with t
 ```powershell
 python example/tools/subset_fonts.py 'NotoSansSC[wght].ttf' 'NotoSerifSC[wght].ttf' NotoSansMonoCJKsc-Regular.otf
 ```
+
+## HarmonyOS Sans SC
+
+蓝墨在安卓、桌面端与网页端内置 [HarmonyOS Sans SC](https://developer.huawei.com/consumer/cn/design/resource/) 的 Regular 与 Bold 字重，作为界面和编辑器的默认字体。HarmonyOS Sans 由华为提供，可免费使用（包括商业用途）。

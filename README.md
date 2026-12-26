@@ -11,21 +11,23 @@
 | --- | --- |
 | Android | 安装 Release 里的 APK |
 | Windows、Linux | 下载对应桌面端压缩包，解压后运行 `LanMo` |
-| macOS | 暂不提供预构建包：GitHub 免费 macOS runner 排队不稳定，macOS 用户需要在本机自行构建（见下方「构建」） |
 | 网页、iPhone、iPad | 打开 <https://qitry.github.io/lanmo/>；Safari 里「添加到主屏幕」后以独立窗口运行，首次打开后支持离线 |
 | 鸿蒙 | HarmonyOS 4 及更早版本可直接安装安卓 APK；HarmonyOS NEXT 在浏览器打开网页版并添加到桌面 |
+| macOS | 暂不提供预构建包：GitHub 免费 macOS runner 排队不稳定，macOS 用户需要在本机自行构建（见下方「构建」） |
 
 目前没有原生 iOS 与 HarmonyOS NEXT 安装包，也没有 macOS 预构建包（缺少稳定的 macOS runner）。Mochi Compose 只提供 Android 与桌面端目标，iOS 需要先补齐组件库的平台实现；HarmonyOS NEXT 不运行安卓应用。网页版已带 manifest 与离线缓存，可以先在这两个平台上使用。
 
 ## 功能
 
-- **开屏引导**：首次打开走引导流程。客户端依次是欢迎、选择文稿文件夹、外观、完成；网页端三步，跳过文件夹。
-- **文件编辑模式（客户端）**：安卓与桌面端默认以你选择的文件夹作为文稿库，列出其中所有 `.md` 文件。新建、编辑、重命名、删除都直接落在这个文件夹里，标题就是文件名。可以在引导里或设置里更换文件夹。
+- **开屏引导**：首次打开走引导流程。欢迎页带品牌标记、手写「你好 / hello」动画，排版参考 Mochi Demo App；之后是选择文稿文件夹、外观和完成。网页端三步，跳过文件夹。
+- **文件编辑模式（客户端）**：安卓与桌面端默认以你选择的文件夹作为文稿库，列出其中所有 `.md` 文件。新建、编辑、重命名、删除和导入都直接落在这个文件夹里，标题就是文件名。可以在引导里或设置里更换文件夹。
 - **文稿（网页端）**：文稿保存在浏览器本地存储里，支持新建、搜索、置顶、创建副本、删除。
-- **编辑**：Markdown 源码编辑，底部工具栏支持撤销、重做、标题、粗体、斜体、引用、无序列表、有序列表、行内代码和链接。
-- **预览**：按主题渲染标题、列表、任务列表、引用、代码块、表格和链接。代码块支持语法高亮和一键复制。宽度达到 840dp 时自动左右分栏，窄屏用右上角按钮切换编辑与预览。
-- **主题设置**：接近 Mochi Demo App 的完整外观设置——主题风格（Mochi / iOS）、Nothing 配色、衬线体标题、颜色模式（跟随系统 / 浅色 / 深色，安卓 12 及以上可开启系统取色）、取色算法（Tonal / Expressive / Vibrant / Neutral）、对比度、纯黑背景、主题色色块、液态玻璃材质与顶栏样式。默认蓝白配色，不开启莫奈取色。网页端可以体验全部主题设置，但只在本次打开期间生效，刷新后恢复默认。
-- **写作设置**：正文字号（小、标准、大、特大）与编辑器字体（无衬线、衬线、等宽）。
+- **文稿首页**：标题行右侧悬浮备份、导入 `.md` 和新建按钮，与标题高度对齐。
+- **编辑**：Markdown 源码编辑，标题随正文一起滚动；标题滚出屏幕后顶栏居中显示文章标题，并带渐进模糊过渡。顶栏按钮悬浮，背景跟随全局顶栏设置。底部快捷栏与首页底栏使用同一个 `MochiTabBar` 组件，默认显示常用功能，可在设置里增删操作：撤销、重做、标题、粗体、斜体、删除线、引用、无序列表、有序列表、任务列表、行内代码、代码块、链接、图片、表格、分隔线。
+- **预览**：完整 GFM 渲染——标题、段落、强调、删除线、链接、自动链接、引用、嵌套列表、任务列表、表格、分隔线、代码块（语法高亮与一键复制）、图片（网络地址、data URI 与文稿文件夹里的相对路径）。另外支持数学公式（行内 `$...$` 与块级 `$$...$$` / `\[...\]`，包含分数、根号、上下标、希腊字母与常用运算符）和 Mermaid 图表（`flowchart` / `graph`、`sequenceDiagram`、`pie`，其他类型回退显示源码）。宽度达到 840dp 时自动左右分栏，窄屏用右上角按钮切换编辑与预览。
+- **主题设置**：主题风格（Mochi / iOS）、Nothing 配色、颜色模式（跟随系统 / 浅色 / 深色，安卓 12 及以上可开启系统取色）、取色算法（Tonal / Expressive / Vibrant / Neutral）、对比度、纯黑背景、主题色色块。默认蓝白配色，不开启莫奈取色。网页端可以体验全部主题设置，但只在本次打开期间生效，刷新后恢复默认。
+- **材质**：液态玻璃（折射 / 毛玻璃）与模糊度（0–200%，同时作用于顶栏模糊与玻璃内部模糊）。顶栏样式包括默认的「透明模糊」（纯透明渐进模糊，不叠加底色）、毛玻璃、渐变模糊、实色渐隐和半透明渐隐。
+- **字体与写作设置**：界面字体与编辑器/预览字体分开选择，默认均为鸿蒙黑体，也可以切到系统字体、衬线或等宽；正文字号支持小、标准、大、特大。
 - **一键备份**：把全部文稿打包成 zip，每篇文稿是一个 `.md` 文件，另附 `lanmo-backup.json` 元数据。客户端备份存到当前文件夹，网页端直接下载。
 - **导出与复制**：右上角菜单可以导出 Markdown 文件或复制全文。
 
@@ -39,13 +41,21 @@
 | --- | --- | --- |
 | ![文稿](docs/lanmo/library-light.jpg) | ![编辑](docs/lanmo/editor-edit-light.jpg) | ![预览](docs/lanmo/editor-preview-light.jpg) |
 
+| 预览（公式、图片、表格、Mermaid） | 滚动后顶栏居中标题与透明模糊 |
+| --- | --- |
+| ![富文本预览](docs/lanmo/editor-rich-preview-light.jpg) | ![滚动后的顶栏](docs/lanmo/editor-rich-scrolled-light.jpg) |
+
 | 宽屏分栏（浅色） | 宽屏分栏（深色） |
 | --- | --- |
 | ![宽屏分栏浅色](docs/lanmo/editor-split-light.jpg) | ![宽屏分栏深色](docs/lanmo/editor-split-dark.jpg) |
 
-| 深色文稿 | 设置（浅色） | 设置（深色） |
+| 深色文稿 | 设置 | 深色设置 |
 | --- | --- | --- |
 | ![深色文稿](docs/lanmo/library-dark.jpg) | ![设置](docs/lanmo/settings-light.jpg) | ![深色设置](docs/lanmo/settings-dark.jpg) |
+
+| 设置全览 |
+| --- |
+| ![设置全览](docs/lanmo/settings-tall-light.jpg) |
 
 | 网页端文稿 | 选择文件夹 |
 | --- | --- |
@@ -54,15 +64,16 @@
 ## 代码位置
 
 - `writer/src/commonMain/kotlin/com/qitry/lanmo`：三端共用的界面与数据层
-  - `ui/HomeScreen.kt`：文稿列表与主题设置页
-  - `ui/Onboarding.kt`：开屏引导与选择文件夹页
-  - `ui/EditorScreen.kt`：编辑器、预览、状态栏与格式工具栏
+  - `ui/HomeScreen.kt`：文稿列表、导入与主题/快捷栏设置页
+  - `ui/Onboarding.kt`、`ui/HelloInk.kt`：开屏引导与手写「你好」动画
+  - `ui/EditorScreen.kt`：悬浮顶栏、随滚动标题、快捷栏、编辑器与预览
+  - `ui/RichMarkdown.kt`、`ui/MathView.kt`、`ui/MermaidView.kt`、`ui/RichCodeHighlight.kt`：GFM 渲染、数学公式、Mermaid 图表与代码高亮
   - `MarkdownEdit.kt`：Markdown 格式操作、字数统计与撤销栈
-  - `Repository.kt`、`Model.kt`：文稿与设置模型、文件夹模式与本地读写
+  - `Repository.kt`、`Model.kt`：文稿与设置模型、文件夹模式、导入与本地读写
   - `FolderStore.kt`、`Backup.kt`、`Zip.kt`：文件夹接口、一键备份与纯 Kotlin ZIP / Base64
-  - `Theme.kt`：Mochi / iOS / Nothing 主题接线
+  - `Theme.kt`：Mochi / iOS / Nothing 主题、字体与顶栏材质接线
   - `App.kt`：导航、引导、主题、备份与自动保存
-- `writer/src/main`：安卓入口、SAF 文件夹与平台实现
+- `writer/src/main`：安卓入口、SAF 文件夹、字体与平台实现
 - `writer-desktop`：桌面端入口与平台实现
 - `writer-web`：网页端入口与平台实现
 - `.github/workflows/lanmo.yml`、`.github/workflows/lanmo-web.yml`：CI 测试、截图、安装包与网页部署
@@ -83,4 +94,4 @@
 ./gradlew -Pmochi.web :writer-web:wasmJsBrowserDistribution # 网页端
 ```
 
-界面组件来自 Mochi Compose（Apache 2.0 许可）；桌面端与网页端内置 Noto 字体（SIL OFL 许可）。
+界面组件来自 Mochi Compose（Apache 2.0 许可）；桌面端与网页端内置 Noto 字体（SIL OFL 许可）和鸿蒙黑体（HarmonyOS Sans SC，华为免费字体）。
