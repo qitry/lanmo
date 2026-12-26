@@ -5,6 +5,17 @@
 - 在线使用：<https://qitry.github.io/lanmo/>
 - 安卓安装包与桌面端压缩包：在 GitHub Actions 里打开最近一次 `LanMo` 工作流，下载 `lanmo-apk` 或 `lanmo-desktop-*` 产物。
 
+## 平台支持
+
+| 平台 | 用法 |
+| --- | --- |
+| Android | 安装 `lanmo-apk` 里的 APK |
+| Windows、macOS、Linux | 下载对应桌面端压缩包，解压后运行 `LanMo` |
+| 网页、iPhone、iPad | 打开 <https://qitry.github.io/lanmo/>；Safari 里「添加到主屏幕」后以独立窗口运行，首次打开后支持离线 |
+| 鸿蒙 | HarmonyOS 4 及更早版本可直接安装安卓 APK；HarmonyOS NEXT 在浏览器打开网页版并添加到桌面 |
+
+目前没有原生 iOS 与 HarmonyOS NEXT 安装包。Mochi Compose 只提供 Android 与桌面端目标，iOS 需要先补齐组件库的平台实现；HarmonyOS NEXT 不运行安卓应用。网页版已带 manifest 与离线缓存，可以先在这两个平台上使用。
+
 ## 功能
 
 - **文稿**：新建、搜索、置顶、创建副本、删除；列表显示正文摘要和更新时间。

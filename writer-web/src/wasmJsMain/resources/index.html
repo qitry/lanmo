@@ -6,7 +6,14 @@
   <title>蓝墨</title>
   <meta name="description" content="蓝墨，一款基于 Mochi Compose 的 Markdown 写作应用。">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#2563EB">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="蓝墨">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <style>
     html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: #f4f7ff; }
     #lanmo { width: 100%; height: 100%; touch-action: none; }
@@ -44,6 +51,9 @@
     say('正在加载', 'Loading');
     window.addEventListener('error', () => say('打不开蓝墨。请用新版 Chrome、Edge、Firefox 或 Safari 重试。', 'LanMo could not start. Try a recent version of Chrome, Edge, Firefox or Safari.'));
     window.addEventListener('unhandledrejection', () => say('蓝墨没有加载成功，请刷新重试。', 'LanMo did not finish loading. Refresh to try again.'));
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
   </script>
   <script src="lanmo.js"></script>
 </body>
