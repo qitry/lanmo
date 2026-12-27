@@ -278,8 +278,8 @@ private fun DocumentRow(
             ),
         )
     }
-    val excerpt = remember(showExcerpt, document.body) {
-        if (showExcerpt) markdownExcerpt(document.body).ifBlank { null } else null
+    val excerpt = remember(showExcerpt, document.body, document.title) {
+        if (showExcerpt) markdownExcerpt(document.body, title = document.displayTitle).ifBlank { null } else null
     }
     MochiListRow(
         title = document.displayTitle,

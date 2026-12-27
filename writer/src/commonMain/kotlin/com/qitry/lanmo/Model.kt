@@ -230,9 +230,10 @@ internal fun markdownDocumentText(title: String, body: String): String {
 }
 
 /** 列表行里展示的正文摘要：跳过空行和代码围栏，去掉常见 Markdown 标记。 */
-internal fun markdownExcerpt(body: String, limit: Int = 56): String {
+internal fun markdownExcerpt(body: String, limit: Int = 56, title: String = ""): String {
     val line = body.lineSequence()
         .map { it.trim() }
+        .filterNot { it.startsWith('#') && it.trimStart('#').trimStart() == title }
         .firstOrNull { it.isNotEmpty() && !it.startsWith("```") && it != "---" && it != "***" }
         ?: return ""
     var plain = line

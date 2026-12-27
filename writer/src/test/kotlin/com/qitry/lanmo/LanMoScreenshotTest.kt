@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -201,6 +202,37 @@ class LanMoScreenshotTest {
     }
 
     @Test
+    fun toolbarBackReturnsThroughEditorSettings() {
+        capture("settings-toolbar-light") {
+            rule.onNodeWithContentDescription("设置").performClick()
+            rule.onNodeWithText("编辑器设置").performClick()
+            rule.onNodeWithText("快捷栏").performScrollTo().performClick()
+            rule.onNodeWithText("恢复默认快捷栏").assertExists()
+        }
+        startBack()
+        rule.runOnIdle { dispatcher.onBackPressed() }
+        rule.onNodeWithText("淡化其他段落").assertExists()
+        startBack()
+        rule.runOnIdle { dispatcher.onBackPressed() }
+        rule.onNodeWithText("关于蓝墨").assertExists()
+    }
+
+    @Test
+    fun libraryEditorBackCanCancelAndCommit() {
+        capture("library-editor-return") {
+            rule.onNodeWithText("周末读书笔记").performClick()
+            rule.onNodeWithContentDescription("预览").assertExists()
+            startBack()
+        }
+        rule.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+        rule.onNodeWithContentDescription("预览").assertExists()
+        startBack()
+        rule.runOnIdle { dispatcher.onBackPressed() }
+        rule.onNodeWithContentDescription("新建文稿").assertExists()
+        rule.onNodeWithContentDescription("预览").assertDoesNotExist()
+    }
+
+    @Test
     fun aboutLight() {
         capture("about-light") {
             rule.onNodeWithContentDescription("设置").performClick()
@@ -329,7 +361,7 @@ class LanMoScreenshotTest {
     fun focusBackCanCancelAndKeepsHistory() {
         capture("editor-focus-light", route = { "${EditorRoutePrefix}${it.pinnedId}" }) {
             rule.onNodeWithContentDescription("撤销").assertIsNotEnabled()
-            rule.onNodeWithContentDescription("粗体").performClick()
+            rule.onNodeWithContentDescription("标题").performClick()
             rule.onNodeWithContentDescription("沉浸写作").performClick()
             rule.waitForIdle()
             rule.onNodeWithContentDescription("退出沉浸写作").assertExists()
@@ -391,6 +423,19 @@ class LanMoScreenshotTest {
     @Config(qualifiers = "w1180dp-h800dp-mdpi")
     fun editorSplitLight() {
         capture("editor-split-light", route = { "${EditorRoutePrefix}${it.codeId}" })
+    }
+
+    @Test
+    @Config(qualifiers = "w1180dp-h800dp-mdpi")
+    fun toggleSplitKeepsHistory() {
+        capture("editor-wide-single", route = { "${EditorRoutePrefix}${it.pinnedId}" }) {
+            rule.onNodeWithContentDescription("标题").performClick()
+            rule.onNodeWithContentDescription("关闭分栏").performClick()
+            rule.onNodeWithContentDescription("分栏预览").assertExists()
+        }
+        rule.onNodeWithContentDescription("撤销").assertIsEnabled().performClick()
+        rule.onNodeWithContentDescription("分栏预览").performClick()
+        rule.onNodeWithContentDescription("重做").assertIsEnabled()
     }
 
     @Test

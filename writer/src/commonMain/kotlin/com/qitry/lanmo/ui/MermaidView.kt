@@ -21,13 +21,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
@@ -52,6 +53,14 @@ import kotlin.math.min
 import kotlin.math.sin
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.shape.MochiRoundedRectangle
+
+private fun DrawScope.drawDiagramBox(color: Color, origin: Offset, bounds: Size, radius: Dp, stroke: Color? = null) {
+    val shape = MochiRoundedRectangle(radius).createOutline(bounds, layoutDirection, this)
+    translate(origin.x, origin.y) {
+        drawOutline(shape, color)
+        if (stroke != null) drawOutline(shape, stroke, style = Stroke(1.dp.toPx()))
+    }
+}
 
 internal enum class MermaidKind { Flow, Sequence, Pie, Fallback }
 
@@ -404,11 +413,11 @@ private fun FlowChartView(graph: FlowGraph, modifier: Modifier = Modifier) {
                             val mid = Offset((start.x + end.x) / 2f, (start.y + end.y) / 2f)
                             val lw = labelResult.size.width.toFloat()
                             val lh = labelResult.size.height.toFloat()
-                            drawRoundRect(
+                            drawDiagramBox(
                                 cs.surfaceContainerLowest,
                                 Offset(mid.x - lw / 2f - 4.dp.toPx(), mid.y - lh / 2f - 2.dp.toPx()),
                                 Size(lw + 8.dp.toPx(), lh + 4.dp.toPx()),
-                                CornerRadius(4.dp.toPx()),
+                                4.dp,
                             )
                             drawText(labelResult, topLeft = Offset(mid.x - lw / 2f, mid.y - lh / 2f))
                         }
@@ -437,8 +446,7 @@ private fun FlowChartView(graph: FlowGraph, modifier: Modifier = Modifier) {
                                 NodeShape.Round, NodeShape.Stadium -> min(h / 2f, corner * 1.6f)
                                 else -> corner
                             }
-                            drawRoundRect(cs.surfaceContainerHigh, Offset(left, top), Size(w, h), CornerRadius(radius))
-                            drawRoundRect(cs.outlineVariant, Offset(left, top), Size(w, h), CornerRadius(radius), style = Stroke(1.dp.toPx()))
+                            drawDiagramBox(cs.surfaceContainerHigh, Offset(left, top), Size(w, h), radius.toDp(), cs.outlineVariant)
                         }
                         val text = layout.measured[node.id]
                         if (text != null) {
@@ -581,7 +589,7 @@ private fun SequenceView(diagram: SequenceDiagram, modifier: Modifier = Modifier
                         val cx = colW * i + colW / 2f
                         val boxW = colW - 16.dp.toPx()
                         val left = cx - boxW / 2f
-                        drawRoundRect(cs.primaryContainer, Offset(left, layout.headerTop.toFloat()), Size(boxW, layout.boxHeight.toFloat()), CornerRadius(10.dp.toPx()))
+                        drawDiagramBox(cs.primaryContainer, Offset(left, layout.headerTop.toFloat()), Size(boxW, layout.boxHeight.toFloat()), 10.dp)
                         val text = layout.names[i]
                         if (text != null) {
                             drawText(
@@ -631,11 +639,11 @@ private fun SequenceView(diagram: SequenceDiagram, modifier: Modifier = Modifier
                         val lw = label.size.width.toFloat()
                         val lh = label.size.height.toFloat()
                         val left = if (from == to) mid + 6.dp.toPx() else mid - lw / 2f
-                        drawRoundRect(
+                        drawDiagramBox(
                             cs.surfaceContainerLowest,
                             Offset(left - 4.dp.toPx(), y - lh - 5.dp.toPx()),
                             Size(lw + 8.dp.toPx(), lh + 4.dp.toPx()),
-                            CornerRadius(4.dp.toPx()),
+                            4.dp,
                         )
                         drawText(label, topLeft = Offset(left, y - lh - 3.dp.toPx()))
                     }

@@ -128,6 +128,7 @@ class MarkdownEditTest {
     @Test
     fun excerptStripsMarkdownSyntax() {
         assertEquals("标题", markdownExcerpt("# 标题\n\n正文"))
+        assertEquals("正文", markdownExcerpt("## 标题\n\n正文", title = "标题"))
         assertEquals("粗体 和 代码", markdownExcerpt("- **粗体** 和 `代码`"))
         assertEquals("操作 位置", markdownExcerpt("| 操作 | 位置 |\n| --- | --- |"))
         assertEquals("链接", markdownExcerpt("[链接](https://example.com)"))

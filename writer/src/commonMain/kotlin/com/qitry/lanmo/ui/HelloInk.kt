@@ -6,7 +6,6 @@ package com.qitry.lanmo.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -34,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.exp
 import kotlin.math.sin
 import kotlinx.coroutines.delay
+import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.effect.content.mochiBlur
 import ui.feice.mochi.effect.content.mochiBlurAlpha
 import ui.feice.mochi.utils.rememberMochiHaptics
@@ -145,7 +145,7 @@ internal fun HandwrittenHello(color: Color, modifier: Modifier = Modifier, start
                     }
                 }
                 clock.animateTo(word.end + 1500f, tween(1500, easing = LinearEasing))
-                fade.animateTo(0f, tween(460, easing = FastOutSlowInEasing))
+                fade.animateTo(0f, MochiMotionTokens.Settle)
                 delay(180)
             }
         }

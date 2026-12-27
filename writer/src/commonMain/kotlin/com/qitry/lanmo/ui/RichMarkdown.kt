@@ -610,6 +610,7 @@ private class RenderContext(
 @Composable
 internal fun RichMarkdown(
     text: String,
+    title: String,
     bodyStyle: TextStyle,
     list: LazyListState,
     padding: PaddingValues,
@@ -636,10 +637,17 @@ internal fun RichMarkdown(
     }
     val root = parsed.first
     val extracted = parsed.second
-    val blocks = remember(root) {
-        root?.children.orEmpty().filterNot {
+    val blocks = remember(root, title) {
+        val nodes = root?.children.orEmpty().filterNot {
             it.type == MarkdownTokenTypes.EOL ||
                 it.type == MarkdownElementTypes.LINK_DEFINITION
+        }
+        val first = nodes.firstOrNull()
+        val heading = first?.findChildOfType(MarkdownTokenTypes.ATX_CONTENT)
+        if (heading != null && heading.getTextInNode(extracted.source).toString().trim() == title) {
+            nodes.drop(1)
+        } else {
+            nodes
         }
     }
     val definitions = remember(root) { if (root == null) emptyMap() else linkDefinitions(root, extracted.source) }

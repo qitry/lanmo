@@ -143,7 +143,11 @@ internal fun rememberFolderPicker(onPicked: (String?) -> Unit): () -> Unit {
 internal fun openFolderStore(reference: String): FolderStore? = runCatching {
     val context = lanMoAppContext ?: return null
     val uri = Uri.parse(reference)
-    if (!DocumentsContract.isTreeUri(uri)) return null
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        if (!DocumentsContract.isTreeUri(uri)) return null
+    } else if (uri.pathSegments.firstOrNull() != "tree" || uri.pathSegments.size < 2) {
+        return null
+    }
     val granted = context.contentResolver.persistedUriPermissions.any {
         it.uri == uri && it.isReadPermission && it.isWritePermission
     }

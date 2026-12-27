@@ -55,8 +55,8 @@ import ui.feice.mochi.basic.Text
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
-private fun WriterSettings.columnModifier(): Modifier = Modifier
-    .widthIn(max = writingWidth.maxDp?.dp ?: Dp.Infinity)
+private fun Modifier.writingColumn(settings: WriterSettings): Modifier = this
+    .widthIn(max = settings.writingWidth.maxDp?.dp ?: Dp.Infinity)
     .fillMaxSize()
 
 private fun WriterSettings.pagePadding(topInset: Dp): PaddingValues {
@@ -82,7 +82,7 @@ internal fun EditorPane(
     val titleStyle = MochiTheme.textStyles.largeTitle.copy(fontFamily = bodyStyle.fontFamily, color = colors.onSurface)
     val focus = LocalFocusManager.current
     Box(modifier, contentAlignment = Alignment.TopCenter) {
-        LazyColumn(state = list, modifier = settings.columnModifier(), contentPadding = settings.pagePadding(topInset)) {
+        LazyColumn(state = list, modifier = Modifier.writingColumn(settings), contentPadding = settings.pagePadding(topInset)) {
             item(key = "title") {
                 BasicTextField(
                     value = title,
@@ -141,7 +141,7 @@ private fun BodyField(
     val measurer = rememberTextMeasurer(cacheSize = 64)
     val numbers = settings.showLineNumbers && !focusMode
     val lines = settings.showDivider && !focusMode
-    val starts = remember(text, numbers) { if (numbers) lineStarts(text) else null }
+    val starts = remember(text, numbers) { if (numbers) lineStarts(text).asList() else null }
     val numberStyle = MochiTheme.textStyles.footnote.copy(
         fontFamily = LocalWriterFonts.current.mono,
         fontSize = (style.fontSize.value * 0.72f).sp,
@@ -201,13 +201,15 @@ private fun BodyField(
                 if (lines || starts != null) {
                     val first = result.getLineForVerticalPosition((info.viewportStartOffset - item.offset).toFloat())
                     val last = result.getLineForVerticalPosition((info.viewportEndOffset - item.offset).toFloat())
+                    // 只查一次首个可见逻辑行，之后顺序匹配，遇到折行不递增。
+                    val index = starts?.binarySearch(result.getLineStart(first)) ?: 0
+                    var logical = if (index < 0) -index - 1 else index
                     for (line in first..last) {
                         val y = result.getLineBottom(line)
                         if (lines) drawLine(colors.outlineVariant.copy(alpha = 0.45f), Offset(left, y), Offset(size.width, y), 1f)
-                        if (starts != null) {
-                            val logical = starts.binarySearch(result.getLineStart(line))
-                            if (logical < 0) continue
-                            val label = measurer.measure((logical + 1).toString(), numberStyle)
+                        if (starts != null && starts.getOrNull(logical) == result.getLineStart(line)) {
+                            logical++
+                            val label = measurer.measure(logical.toString(), numberStyle)
                             val x = left - 12.dp.toPx() - label.size.width
                             drawText(label, topLeft = Offset(x, result.getLineBaseline(line) - label.firstBaseline))
                         }
@@ -261,8 +263,9 @@ internal fun PreviewPane(
     Box(modifier.then(surface), contentAlignment = Alignment.TopCenter) {
         RichMarkdown(
             text = text,
+            title = title,
             bodyStyle = bodyStyle,
-            modifier = settings.columnModifier(),
+            modifier = Modifier.writingColumn(settings),
             list = list,
             padding = settings.pagePadding(if (split) 0.dp else topInset),
             header = {

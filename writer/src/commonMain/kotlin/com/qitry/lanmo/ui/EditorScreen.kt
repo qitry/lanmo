@@ -36,8 +36,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -71,6 +73,8 @@ import com.qitry.lanmo.nowMillis
 import com.qitry.lanmo.replaceAllMatches
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.anim.mochiReduceMotion
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupDropdownItem
@@ -344,6 +348,7 @@ internal fun EditorScreen(
     val inset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + MochiTitleBarDefaults.Height
     val actions = settings.toolbarActions
     val showTools = !previewMode && actions.isNotEmpty() && (!focusMode || settings.focusKeepToolbar)
+    val returning by remember { derivedStateOf { gesture.value > 0f } }
     val activeList = if (previewMode) previewList else editList
     val edge = MochiScrollEdgeDefaults.progress(activeList)
     val title = titleValue.text.trim().ifEmpty { "无标题" }
@@ -365,7 +370,7 @@ internal fun EditorScreen(
             },
     ) {
         val wide = maxWidth >= 840.dp
-        val split = wide && settings.splitPreview && !focusMode && !previewMode
+        val split = wide && settings.splitPreview && !focusMode && !previewMode && !showPreview
         val modeIcon = when {
             previewMode -> "pencil"
             split -> "panel-right-close"
@@ -397,7 +402,11 @@ internal fun EditorScreen(
                                 }
                             }
                         } else {
-                            MochiBlurVisibility(!focusMode) { MochiBackButton(onClick = ::back) }
+                            MochiBlurVisibility(!focusMode || returning) {
+                                Box(Modifier.graphicsLayer { alpha = 1f - focusProgress.value }) {
+                                    MochiBackButton(onClick = ::back)
+                                }
+                            }
                         }
                     },
                     actions = {
@@ -405,7 +414,12 @@ internal fun EditorScreen(
                             MochiRoomVisibility(!previewMode) {
                                 val focusLabel = if (focusMode) "退出沉浸写作" else "沉浸写作"
                                 MochiTooltip(focusLabel) {
-                                    MochiBarGroupItem(onClick = { focusMode = !focusMode }, width = 44.dp, navId = "editor.focus", contentKey = focusLabel) {
+                                    MochiBarGroupItem(
+                                        onClick = { focusMode = !focusMode },
+                                        width = 44.dp,
+                                        navId = "editor.focus",
+                                        contentKey = if (focusMode) "minimize-2" else "maximize-2",
+                                    ) {
                                         MochiBlurCrossfade(focusMode) { active ->
                                             MochiLucideIcon(if (active) "minimize-2" else "maximize-2", contentDescription = focusLabel)
                                         }
@@ -414,35 +428,46 @@ internal fun EditorScreen(
                             }
                             MochiRoomVisibility(!focusMode) {
                                 Row {
-                                MochiTooltip(modeLabel) {
-                                    MochiBarGroupItem(
-                                        onClick = {
-                                            if (wide && !previewMode) settingsState.update { it.copy(splitPreview = !it.splitPreview) }
-                                            else {
-                                                focusManager.clearFocus()
-                                                previewMode = !previewMode
-                                            }
-                                        },
-                                        width = 44.dp, navId = "editor.mode", contentKey = modeIcon,
-                                    ) {
-                                        MochiBlurCrossfade(modeIcon) { MochiLucideIcon(it, contentDescription = modeLabel) }
+                                    MochiTooltip(modeLabel) {
+                                        MochiBarGroupItem(
+                                            onClick = {
+                                                if (wide && !previewMode) {
+                                                    settingsState.update { it.copy(splitPreview = !it.splitPreview) }
+                                                } else {
+                                                    focusManager.clearFocus()
+                                                    previewMode = !previewMode
+                                                }
+                                            },
+                                            width = 44.dp,
+                                            navId = "editor.mode",
+                                            contentKey = modeIcon,
+                                        ) {
+                                            MochiBlurCrossfade(modeIcon) { MochiLucideIcon(it, contentDescription = modeLabel) }
+                                        }
                                     }
-                                }
-                                MochiBarGroupDropdownItem(
-                                    expanded = menuOpen,
-                                    onExpandedChange = { menuOpen = it },
-                                    items = menuItems,
-                                    onItemClick = ::onMenuItemClick,
-                                    width = 44.dp, navId = "editor.more", contentKey = "ellipsis",
-                                ) { MochiLucideIcon("ellipsis", contentDescription = "更多") }
+                                    MochiBarGroupDropdownItem(
+                                        expanded = menuOpen,
+                                        onExpandedChange = { menuOpen = it },
+                                        items = menuItems,
+                                        onItemClick = ::onMenuItemClick,
+                                        width = 44.dp,
+                                        navId = "editor.more",
+                                        contentKey = "ellipsis",
+                                    ) { MochiLucideIcon("ellipsis", contentDescription = "更多") }
                                 }
                             }
                         }
                     },
                 )
                 MochiBlurVisibility(
-                    visible = showTools,
-                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(if (split) 0.5f else 1f).mochiShift(),
+                    visible = showTools || (returning && actions.isNotEmpty() && focusMode),
+                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(if (split) 0.5f else 1f).mochiShift()
+                        .graphicsLayer {
+                            if (!settings.focusKeepToolbar) {
+                                alpha = 1f - focusProgress.value
+                                translationY = size.height * focusProgress.value
+                            }
+                        },
                 ) {
                     MochiFloatingToolbar(windowInsets = WindowInsets(0, 0, 0, 0)) {
                         Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -463,7 +488,7 @@ internal fun EditorScreen(
                 }
             },
         ) {
-            Box(Modifier.fillMaxSize().mochiScrollEdgeBlur(inset, edge)) {
+            Box(Modifier.fillMaxSize().clipToBounds().mochiScrollEdgeBlur(inset, edge)) {
                 if (showEditor) {
                     val toolbarSpace = if (showTools) MochiButtonDefaults.BarItemSize + 16.dp else 0.dp
                     EditorPane(
@@ -483,8 +508,8 @@ internal fun EditorScreen(
                         modifier = Modifier.fillMaxWidth(if (split) 0.5f else 1f).padding(bottom = toolbarSpace)
                             .graphicsLayer {
                                 val progress = previewProgress.value
-                                alpha = 1f - progress
-                                translationX = -size.width * 0.06f * progress
+                                alpha = 1f - 0.35f * progress
+                                translationX = -size.width * 0.15f * progress
                             },
                     )
                 }
@@ -509,9 +534,8 @@ internal fun EditorScreen(
                 ) { preview(true) }
                 if (showPreview) {
                     Box(Modifier.fillMaxSize().graphicsLayer {
-                        val progress = previewProgress.value
-                        alpha = progress
-                        translationX = size.width * 0.12f * (1f - progress)
+                        translationX = size.width * (1f - previewProgress.value)
+                        clip = true
                     }.background(MochiDefaults.groupedBackground())) { preview(false) }
                 }
             }
@@ -619,15 +643,18 @@ private fun Int.modIndex(size: Int): Int = if (size <= 0) 0 else ((this % size) 
 @Composable
 private fun modeProgress(active: Boolean, gesture: State<Float>): State<Float> {
     val progress = remember { Animatable(if (active) 1f else 0f) }
-    val drag = if (active) gesture.value else 0f
     val reduce = mochiReduceMotion()
-    val motion = MochiTheme.motionScheme.slowEffects
-    LaunchedEffect(active, drag, reduce) {
+    LaunchedEffect(active, reduce) {
         val target = if (active) 1f else 0f
-        when {
-            reduce -> progress.snapTo(target)
-            drag > 0f -> progress.snapTo(1f - drag.coerceAtMost(0.99f))
-            else -> progress.animateTo(target, motion)
+        if (reduce) {
+            progress.snapTo(target)
+        } else if (!active) {
+            progress.animateTo(0f, MochiMotionTokens.Page)
+        } else {
+            snapshotFlow { gesture.value }.collectLatest { drag ->
+                if (drag > 0f) progress.snapTo(1f - drag.coerceAtMost(0.99f))
+                else progress.animateTo(1f, MochiMotionTokens.Page)
+            }
         }
     }
     return progress.asState()
