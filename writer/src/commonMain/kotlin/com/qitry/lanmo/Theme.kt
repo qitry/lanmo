@@ -36,7 +36,7 @@ import ui.feice.mochi.theme.mochiGlassMaterials
 /** 蓝墨的默认种子色：静态蓝色生成蓝白配色，不读取系统壁纸色。 */
 internal val LanMoBlue = Color(DefaultKeyColorArgb)
 
-internal const val LanMoVersion = "1.3.1"
+internal const val LanMoVersion = "1.3.2"
 
 /**
  * 应用字阶：界面文字统一使用用户选择的界面字体，默认是鸿蒙黑体。

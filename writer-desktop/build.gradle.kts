@@ -62,7 +62,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Deb)
             packageName = "LanMo"
-            packageVersion = "1.3.0"
+            packageVersion = "1.3.2"
             modules("java.desktop", "java.instrument", "java.logging", "jdk.unsupported", "jdk.localedata")
         }
     }
