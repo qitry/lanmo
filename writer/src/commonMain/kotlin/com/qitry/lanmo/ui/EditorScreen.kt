@@ -153,6 +153,15 @@ internal fun EditorScreen(
     val colorScheme = MochiTheme.colorScheme
     val groupedBackground = MochiDefaults.groupedBackground()
     val paperColor = MochiDefaults.groupedContainer()
+    // 非玻璃模式下编辑区是白纸：顶栏按钮和快捷栏用比纸面略深（深色模式略亮）的实色，不描边
+    val solidBarColor = if (colorScheme.isDark) colorScheme.surfaceContainerHigh else colorScheme.surfaceContainer
+    val barButtonColors = if (MochiTheme.materials.bar != null) {
+        MochiButtonDefaults.barColors()
+    } else {
+        remember(colorScheme) {
+            MochiButtonDefaults.barColors().copy(container = solidBarColor, disabledContainer = solidBarColor)
+        }
+    }
 
     fun syncHistoryFlags() {
         canUndo = history.canUndo
@@ -493,7 +502,7 @@ internal fun EditorScreen(
                             .padding(start = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MochiBackButton(history = { "文稿" }, onClick = onBack)
+                        MochiBackButton(colors = barButtonColors, history = { "文稿" }, onClick = onBack)
                     }
                     if (animatedTitleAlpha > 0.01f) {
                         BasicText(
@@ -526,13 +535,14 @@ internal fun EditorScreen(
                                 onExpandedChange = { menuOpen = it },
                                 items = menuItems,
                                 onItemClick = ::onMenuItemClick,
+                                colors = barButtonColors,
                                 navId = "editor.more",
                                 contentKey = "more",
                             ) {
                                 MochiLucideIcon("ellipsis", contentDescription = "更多")
                             }
                         } else {
-                            MochiBarGroup(navId = "editor.actions") {
+                            MochiBarGroup(navId = "editor.actions", colors = barButtonColors) {
                                 MochiBarGroupItem(
                                     onClick = { previewMode = !previewMode },
                                     navId = "editor.mode",
@@ -649,13 +659,22 @@ private fun QuickBar(
             }
         }
     }
-    MochiGlassSurface(
-        modifier = modifier,
-        material = glass,
-        cornerRadius = null,
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
+    if (glass != null) {
+        MochiGlassSurface(
+            modifier = modifier,
+            material = glass,
+            cornerRadius = null,
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
+    } else {
+        Box(
+            modifier.clip(MochiCapsule).background(if (cs.isDark) cs.surfaceContainerHigh else cs.surfaceContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
     }
 }
 
@@ -681,12 +700,7 @@ private fun SaveStatusPill(statusLabel: String, saving: Boolean, saveFailed: Boo
 @Composable
 private fun StatusPill(statusLabel: String) {
     val colorScheme = MochiTheme.colorScheme
-    MochiGlassSurface(
-        modifier = Modifier.padding(top = 4.dp),
-        material = MochiTheme.materials.bar,
-        cornerRadius = null,
-        contentAlignment = Alignment.Center,
-    ) {
+    val pill: @Composable () -> Unit = {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -698,6 +712,27 @@ private fun StatusPill(statusLabel: String) {
                 style = MochiTheme.textStyles.footnote,
                 color = colorScheme.onSurfaceVariant,
             )
+        }
+    }
+    val material = MochiTheme.materials.bar
+    if (material != null) {
+        MochiGlassSurface(
+            modifier = Modifier.padding(top = 4.dp),
+            material = material,
+            cornerRadius = null,
+            contentAlignment = Alignment.Center,
+        ) {
+            pill()
+        }
+    } else {
+        Box(
+            Modifier
+                .padding(top = 4.dp)
+                .clip(MochiCapsule)
+                .background(if (colorScheme.isDark) colorScheme.surfaceContainerHigh else colorScheme.surfaceContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            pill()
         }
     }
 }
