@@ -153,16 +153,6 @@ internal fun EditorScreen(
     val colorScheme = MochiTheme.colorScheme
     val groupedBackground = MochiDefaults.groupedBackground()
     val paperColor = MochiDefaults.groupedContainer()
-    // 非玻璃模式下编辑区是白纸：顶栏按钮和快捷栏用比纸面略深（深色模式略亮）的实色，不描边
-    val solidBarColor = if (colorScheme.isDark) colorScheme.surfaceContainerHigh else colorScheme.surfaceContainer
-    val defaultBarColors = MochiButtonDefaults.barColors()
-    val barButtonColors = if (MochiTheme.materials.bar != null) {
-        defaultBarColors
-    } else {
-        remember(defaultBarColors, solidBarColor) {
-            defaultBarColors.copy(container = solidBarColor, disabledContainer = solidBarColor)
-        }
-    }
 
     fun syncHistoryFlags() {
         canUndo = history.canUndo
@@ -359,6 +349,20 @@ internal fun EditorScreen(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val expanded = maxWidth >= 840.dp
         val contentBackground = if (expanded) groupedBackground else paperColor
+        // 非玻璃模式下：窄屏是白纸，顶栏按钮用比纸面略深的实色；分栏时底色是分组灰，顶栏按钮用白色。都不描边。
+        val solidBarColor = when {
+            colorScheme.isDark -> colorScheme.surfaceContainerHigh
+            expanded -> colorScheme.surfaceContainerLowest
+            else -> colorScheme.surfaceContainer
+        }
+        val defaultBarColors = MochiButtonDefaults.barColors()
+        val barButtonColors = if (MochiTheme.materials.bar != null) {
+            defaultBarColors
+        } else {
+            remember(defaultBarColors, solidBarColor) {
+                defaultBarColors.copy(container = solidBarColor, disabledContainer = solidBarColor)
+            }
+        }
         val backdrop = rememberMochiBarBackdrop(contentBackground)
         val activeList = if (!expanded && previewMode) previewListState else editListState
         val edgeProgress = MochiScrollEdgeDefaults.progress(activeList)
