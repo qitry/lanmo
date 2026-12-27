@@ -57,6 +57,7 @@ internal enum class FontChoice(val label: String) {
 /** 编辑器底部快捷栏可以放置的操作，默认显示常用功能。 */
 @Serializable
 internal enum class ToolbarAction(val label: String, val icon: String) {
+    SearchReplace("搜索替换", "search"),
     Undo("撤销", "undo-2"),
     Redo("重做", "redo-2"),
     Heading("标题", "heading-2"),
@@ -75,7 +76,10 @@ internal enum class ToolbarAction(val label: String, val icon: String) {
     Divider("分隔线", "minus"),
 }
 
+internal const val MaxToolbarActions: Int = 12
+
 internal val DefaultToolbarActions: List<ToolbarAction> = listOf(
+    ToolbarAction.SearchReplace,
     ToolbarAction.Undo,
     ToolbarAction.Redo,
     ToolbarAction.Heading,

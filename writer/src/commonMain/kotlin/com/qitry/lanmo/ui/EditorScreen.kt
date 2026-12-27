@@ -26,11 +26,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
@@ -47,15 +51,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,6 +77,7 @@ import com.qitry.lanmo.ExportResult
 import com.qitry.lanmo.FolderStore
 import com.qitry.lanmo.LanMoBackHandler
 import com.qitry.lanmo.LocalWriterFonts
+import com.qitry.lanmo.MaxToolbarActions
 import com.qitry.lanmo.MarkdownAction
 import com.qitry.lanmo.RenameResult
 import com.qitry.lanmo.SettingsState
@@ -78,6 +85,8 @@ import com.qitry.lanmo.ToolbarAction
 import com.qitry.lanmo.WriterPlatform
 import com.qitry.lanmo.WriterSettings
 import com.qitry.lanmo.applyMarkdownAction
+import com.qitry.lanmo.findMatches
+import com.qitry.lanmo.replaceAllMatches
 import com.qitry.lanmo.exportFileName
 import com.qitry.lanmo.markdownDocumentText
 import com.qitry.lanmo.nowMillis
@@ -95,11 +104,10 @@ import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
-import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiItem
-import ui.feice.mochi.basic.MochiTabBar
-import ui.feice.mochi.basic.MochiTabBarDefaults
-import ui.feice.mochi.basic.MochiTabItem
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.MochiTextField
+import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiToastState
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.effect.content.mochiBlurReveal
@@ -142,6 +150,11 @@ internal fun EditorScreen(
     var canUndo by remember(documentId) { mutableStateOf(false) }
     var canRedo by remember(documentId) { mutableStateOf(false) }
     var previewMode by rememberSaveable(documentId) { mutableStateOf(false) }
+    var searchOpen by rememberSaveable(documentId) { mutableStateOf(false) }
+    var searchQuery by rememberSaveable(documentId) { mutableStateOf("") }
+    var replaceText by rememberSaveable(documentId) { mutableStateOf("") }
+    var useRegex by rememberSaveable(documentId) { mutableStateOf(false) }
+    var currentMatch by rememberSaveable(documentId) { mutableStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var lastActionIndex by rememberSaveable { mutableStateOf(0) }
@@ -199,6 +212,10 @@ internal fun EditorScreen(
     fun runToolbarAction(index: Int, action: ToolbarAction) {
         lastActionIndex = index
         when (action) {
+            ToolbarAction.SearchReplace -> {
+                previewMode = false
+                searchOpen = true
+            }
             ToolbarAction.Undo -> undo()
             ToolbarAction.Redo -> redo()
             ToolbarAction.Heading -> format(MarkdownAction.Heading)
@@ -338,8 +355,49 @@ internal fun EditorScreen(
         saving -> "保存中…"
         else -> "已保存"
     }
+    val matches = remember(bodyValue.text, searchQuery, useRegex) {
+        if (searchOpen) findMatches(bodyValue.text, searchQuery, useRegex).orEmpty() else emptyList()
+    }
+    val searchInvalid = searchOpen && useRegex && searchQuery.isNotEmpty() && matches.isEmpty() &&
+        runCatching { Regex(searchQuery) }.isFailure
+    LaunchedEffect(searchOpen, searchQuery, useRegex, matches.size) {
+        if (searchOpen && matches.isNotEmpty()) {
+            val index = currentMatch.takeIf { it in matches.indices } ?: 0
+            currentMatch = index
+            if (bodyValue.selection != matches[index]) {
+                bodyValue = bodyValue.copy(selection = matches[index])
+            }
+        }
+    }
+    fun moveMatch(delta: Int) {
+        if (matches.isEmpty()) return
+        currentMatch = (currentMatch + delta).modIndex(matches.size)
+        bodyValue = bodyValue.copy(selection = matches[currentMatch])
+        previewMode = false
+    }
+    fun replaceAll() {
+        val result = replaceAllMatches(bodyValue.text, searchQuery, replaceText, useRegex)
+        if (result == null) {
+            toast.show("搜索表达式无效")
+            return
+        }
+        if (result.replacements == 0) {
+            toast.show("没有可替换的内容")
+            return
+        }
+        history.record(bodyValue, bodyValue.copy(text = result.text), nowMillis(), coalesceMillis = 0)
+        syncHistoryFlags()
+        applyRestored(TextFieldValue(result.text, result.selection))
+        currentMatch = 0
+        toast.show("已替换 ${result.replacements} 处")
+    }
 
-    LanMoBackHandler(enabled = !confirmDelete) { onBack() }
+    LanMoBackHandler(enabled = !confirmDelete && !searchOpen) { onBack() }
+    LanMoBackHandler(enabled = searchOpen) {
+        searchOpen = false
+        searchQuery = ""
+        currentMatch = 0
+    }
     val editListState = rememberLazyListState()
     val previewListState = rememberLazyListState()
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -419,14 +477,6 @@ internal fun EditorScreen(
                                 }
                             }
                         }
-                        if (settings.showDivider) {
-                            Box(
-                                Modifier
-                                    .width(1.dp)
-                                    .fillMaxHeight()
-                                    .background(colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                            )
-                        }
                         PaperPane(Modifier.weight(1f).fillMaxHeight(), paperColor) {
                             PreviewPane(
                                 title = titleValue.text,
@@ -439,7 +489,6 @@ internal fun EditorScreen(
                                 topPadding = 20.dp,
                                 bottomPadding = 120.dp,
                                 horizontalPadding = settings.editorPadding.horizontalDp.dp,
-                                showDivider = settings.showDivider,
                                 onTitleSize = { previewTitleHeightPx = it },
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -457,7 +506,6 @@ internal fun EditorScreen(
                         topPadding = topInset + barHeight + 12.dp,
                         bottomPadding = 36.dp,
                         horizontalPadding = settings.editorPadding.horizontalDp.dp,
-                        showDivider = settings.showDivider,
                         onTitleSize = { previewTitleHeightPx = it },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -472,7 +520,7 @@ internal fun EditorScreen(
                         bodyFontSize = bodyFontSize,
                         listState = editListState,
                         topPadding = topInset + barHeight + 12.dp,
-                        bottomPadding = quickBarHeight + 150.dp,
+                        bottomPadding = if (searchOpen) quickBarHeight + 290.dp else quickBarHeight + 150.dp,
                         horizontalPadding = settings.editorPadding.horizontalDp.dp,
                         showDivider = settings.showDivider,
                         showLineNumbers = settings.showLineNumbers,
@@ -598,6 +646,67 @@ internal fun EditorScreen(
         }
 
         MochiDialog(
+            visible = searchOpen,
+            onDismissRequest = {
+                searchOpen = false
+                searchQuery = ""
+                currentMatch = 0
+            },
+            title = "搜索替换",
+            actions = persistentListOf(
+                MochiDialogAction("上一个", enabled = matches.isNotEmpty()) { moveMatch(-1) },
+                MochiDialogAction("下一个", enabled = matches.isNotEmpty()) { moveMatch(1) },
+                MochiDialogAction("全部替换", MochiDialogActionRole.Primary, enabled = matches.isNotEmpty()) { replaceAll() },
+            ),
+        ) {
+            MochiTextField(
+                value = searchQuery,
+                onValueChange = {
+                    searchQuery = it
+                    currentMatch = 0
+                },
+                placeholder = "搜索正文",
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { moveMatch(1) }),
+                error = if (searchInvalid) "正则表达式无效" else null,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            MochiTextField(
+                value = replaceText,
+                onValueChange = { replaceText = it },
+                placeholder = if (useRegex) "替换为（支持 $1 分组）" else "替换为",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MochiSwitch(
+                    checked = useRegex,
+                    onCheckedChange = {
+                        useRegex = it
+                        currentMatch = 0
+                    },
+                )
+                Text("正则表达式", style = MochiTheme.textStyles.body, color = colorScheme.onSurface)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = when {
+                        searchQuery.isEmpty() -> "0 处"
+                        searchInvalid -> "表达式无效"
+                        matches.isEmpty() -> "0 处"
+                        else -> "${currentMatch.modIndex(matches.size) + 1} / ${matches.size}"
+                    },
+                    style = MochiTheme.textStyles.footnote,
+                    color = if (searchInvalid) colorScheme.error else colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        MochiDialog(
             visible = confirmDelete,
             onDismissRequest = { confirmDelete = false },
             title = "删除这篇文稿？",
@@ -622,6 +731,8 @@ internal fun EditorScreen(
     }
 }
 
+private fun Int.modIndex(size: Int): Int = if (size <= 0) 0 else ((this % size) + size) % size
+
 @Composable
 private fun QuickBar(
     actions: List<ToolbarAction>,
@@ -629,18 +740,18 @@ private fun QuickBar(
     onAction: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 一次最多显示 10 个功能，图标密度固定，不随功能数量变化
-    val shown = actions.take(10)
+    // 最多显示 12 个功能，移动端适当放宽按钮和间距
+    val shown = actions.take(MaxToolbarActions)
     if (shown.isEmpty()) return
     val cs = MochiTheme.colorScheme
     val glass = MochiTheme.materials.bar
     val selectedBg = MochiDefaults.selectedIndicator()
     val selectedFg = MochiDefaults.selectedContent(glass != null)
-    val cell = 30.dp
+    val cell = 34.dp
     val selected = selectedIndex.coerceIn(0, shown.lastIndex)
     val content: @Composable () -> Unit = {
         Row(
-            Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -656,7 +767,7 @@ private fun QuickBar(
                 ) {
                     MochiLucideIcon(
                         name = action.icon,
-                        size = 18.dp,
+                        size = 20.dp,
                         tint = if (isSelected) selectedFg else cs.onSurfaceVariant,
                         contentDescription = action.label,
                     )
@@ -666,7 +777,7 @@ private fun QuickBar(
     }
     if (glass != null) {
         MochiGlassSurface(
-            modifier = modifier,
+            modifier = modifier.fillMaxWidth(),
             material = glass,
             cornerRadius = null,
             contentAlignment = Alignment.Center,
@@ -675,7 +786,7 @@ private fun QuickBar(
         }
     } else {
         Box(
-            modifier.clip(MochiCapsule).background(if (cs.isDark) cs.surfaceContainerHigh else cs.surfaceContainer),
+            modifier.fillMaxWidth().clip(MochiCapsule).background(if (cs.isDark) cs.surfaceContainerHigh else cs.surfaceContainer),
             contentAlignment = Alignment.Center,
         ) {
             content()
@@ -796,26 +907,17 @@ private fun EditorPane(
                 },
             )
         }
-        if (showDivider) {
-            item(key = "divider") {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp)
-                        .height(1.dp)
-                        .background(colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                )
-            }
-        }
         item(key = "body") {
-            Spacer(Modifier.height(if (showDivider) 14.dp else 12.dp))
+            Spacer(Modifier.height(12.dp))
             val field: @Composable (Modifier) -> Unit = { fieldModifier ->
                 BasicTextField(
                     value = bodyValue,
                     onValueChange = onBodyChange,
                     textStyle = bodyStyle,
                     cursorBrush = SolidColor(colorScheme.primary),
-                    modifier = fieldModifier.fillMaxWidth().defaultMinSize(minHeight = 260.dp),
+                    modifier = fieldModifier.fillMaxWidth().defaultMinSize(minHeight = 260.dp).then(
+                        if (showDivider) Modifier.notebookLines(bodyStyle, colorScheme.outlineVariant) else Modifier,
+                    ),
                     decorationBox = { innerTextField ->
                         Box {
                             if (bodyValue.text.isEmpty()) {
@@ -841,6 +943,17 @@ private fun EditorPane(
                 field(Modifier)
             }
         }
+    }
+}
+
+/** 作业本式横向行线，按编辑器实际行高绘制，跟随滚动和换行。 */
+private fun Modifier.notebookLines(style: TextStyle, color: Color): Modifier = drawBehind {
+    val lineHeight = style.lineHeight.toPx().takeIf { it > 0f } ?: (style.fontSize.toPx() * 1.7f)
+    val line = color.copy(alpha = 0.16f)
+    var y = lineHeight
+    while (y < size.height) {
+        drawLine(line, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+        y += lineHeight
     }
 }
 
@@ -910,7 +1023,6 @@ private fun PreviewPane(
     topPadding: Dp,
     bottomPadding: Dp,
     horizontalPadding: Dp,
-    showDivider: Boolean,
     onTitleSize: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -940,7 +1052,7 @@ private fun PreviewPane(
                     text = title.trim().ifEmpty { "无标题" },
                     style = MochiTheme.textStyles.largeTitle,
                     color = colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 6.dp).onSizeChanged { onTitleSize(it.height) },
+                    modifier = Modifier.padding(bottom = 14.dp).onSizeChanged { onTitleSize(it.height) },
                 )
             }
             if (settings.showWordCount) {
@@ -950,17 +1062,6 @@ private fun PreviewPane(
                         style = MochiTheme.textStyles.footnote,
                         color = colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 18.dp),
-                    )
-                }
-            }
-            if (showDivider) {
-                item(key = "divider") {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 18.dp)
-                            .height(1.dp)
-                            .background(colorScheme.outlineVariant.copy(alpha = 0.6f)),
                     )
                 }
             }

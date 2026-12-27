@@ -254,3 +254,62 @@ internal class EditorHistory(private val capacity: Int = 100) {
         return next
     }
 }
+
+/** 一次搜索替换的结果；replacements 是替换后的全文，selection 指向最后一个匹配。 */
+internal data class SearchReplaceResult(
+    val text: String,
+    val selection: TextRange,
+    val replacements: Int,
+)
+
+/** 查找所有匹配位置。regex 为 true 时 pattern 按正则解释，语法错误返回 null。 */
+internal fun findMatches(text: String, pattern: String, regex: Boolean): List<TextRange>? {
+    if (pattern.isEmpty()) return emptyList()
+    return runCatching {
+        if (regex) {
+            Regex(pattern).findAll(text).map { it.range }.toList()
+        } else {
+            val matches = ArrayList<TextRange>()
+            var from = 0
+            while (from <= text.length) {
+                val at = text.indexOf(pattern, from)
+                if (at < 0) break
+                matches += TextRange(at, at + pattern.length)
+                from = at + pattern.length.coerceAtLeast(1)
+            }
+            matches
+        }
+    }.getOrNull()
+}
+
+/** 替换全部匹配。regex 为 true 时 replacement 支持 $1 等分组引用。 */
+internal fun replaceAllMatches(
+    text: String,
+    pattern: String,
+    replacement: String,
+    regex: Boolean,
+): SearchReplaceResult? {
+    if (pattern.isEmpty()) return SearchReplaceResult(text, TextRange(text.length), 0)
+    return runCatching {
+        if (regex) {
+            val compiled = Regex(pattern)
+            val matches = compiled.findAll(text).toList()
+            val next = compiled.replace(text, replacement)
+            SearchReplaceResult(next, TextRange(next.length), matches.size)
+        } else {
+            val matches = findMatches(text, pattern, regex = false).orEmpty()
+            if (matches.isEmpty()) return SearchReplaceResult(text, TextRange(text.length), 0)
+            val builder = StringBuilder(text.length)
+            var from = 0
+            matches.forEach { range ->
+                builder.append(text, from, range.start)
+                builder.append(replacement)
+                from = range.end
+            }
+            builder.append(text, from, text.length)
+            val last = matches.last()
+            val start = last.start + (matches.size - 1) * (replacement.length - pattern.length)
+            SearchReplaceResult(builder.toString(), TextRange(start, start + replacement.length), matches.size)
+        }
+    }.getOrNull()
+}

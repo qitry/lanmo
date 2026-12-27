@@ -19,9 +19,7 @@ import ui.feice.mochi.theme.ColorSchemeMode
 import ui.feice.mochi.theme.LocalMochiControlPalette
 import ui.feice.mochi.theme.MochiColorScheme
 import ui.feice.mochi.theme.MochiControlPalette
-import ui.feice.mochi.theme.MochiGlass
 import ui.feice.mochi.theme.MochiGlassDefaults
-import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.theme.MochiGraphics
 import ui.feice.mochi.theme.MochiMaterials
 import ui.feice.mochi.theme.MochiScrollEdge
@@ -112,35 +110,23 @@ internal fun LanMoTheme(settings: WriterSettings, content: @Composable () -> Uni
         }
     }
     val textStyles = remember(fonts, settings.uiFontChoice) { lanMoTextStyles(fonts, settings.uiFontChoice) }
-    // 模糊度滑块 0%–100%，默认 20%；20% 对应基础模糊强度，100% 时顶栏模糊为 5 倍、玻璃模糊为 2.5 倍
+    // 模糊度滑块 0%–100%，默认 20%。0 关闭模糊；其余值沿用 Mochi Demo App 的材质与顶栏预设。
     val blurValue = settings.glassBlur.coerceIn(0f, 1f)
     val blurFactor = blurValue / 0.2f
     SideEffect { MochiGraphics.glassBlurScale = (blurFactor * 0.5f).coerceIn(0f, 3f) }
-    val glassFallback = colors.surfaceContainerHigh
-    val materials = remember(settings.glass, settings.frostedGlass, settings.topBarEdge, blurFactor, glassFallback) {
-        val edge = when (settings.topBarEdge) {
-            // 纯透明模糊：只要从上到下逐渐减弱的模糊，不叠加任何底色
-            TopBarEdge.TransparentBlur -> MochiScrollEdge(
-                blur = 20.dp * blurFactor,
-                fill = 0f,
-                fillDark = 0f,
-                style = MochiTopBarStyle.GradientBlur,
-                extent = 24.dp,
-                softness = 28.dp,
-                inset = 1.dp,
-                softnessBottom = 28.dp,
-                insetBottom = (-1).dp,
-            )
-
-            else -> MochiScrollEdge.of(settings.topBarEdge.toTopBarStyle()).let { it.copy(blur = it.blur * blurFactor) }
+    val materials = remember(settings.glass, settings.frostedGlass, settings.topBarEdge, blurValue) {
+        // 顶栏预设直接取库内与 Demo App 相同的一套；透明模糊不叠加底色。
+        // 直接使用 Demo App 的 MochiScrollEdge 预设，只叠加蓝墨自己的模糊度滑块。
+        val edge = MochiScrollEdge.of(settings.topBarEdge.toTopBarStyle()).let { preset ->
+            preset.copy(blur = preset.blur * blurFactor)
         }
         if (!settings.glass) {
             MochiMaterials(scrollEdge = edge)
         } else {
             val glass = if (settings.frostedGlass) {
-                MochiGlass(style = MochiGlassStyle.Frosted, fallback = glassFallback)
+                MochiGlassDefaults.Regular.copy(style = ui.feice.mochi.theme.MochiGlassStyle.Frosted)
             } else {
-                MochiGlassDefaults.Regular.copy(fallback = glassFallback)
+                MochiGlassDefaults.Regular
             }
             mochiGlassMaterials(glass, scrollEdge = edge)
         }

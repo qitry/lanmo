@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +60,9 @@ import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiAlign
+import ui.feice.mochi.basic.MochiDropdown
+import ui.feice.mochi.basic.MochiDropdownDefaults
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiEmptyState
@@ -73,6 +78,8 @@ import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.MochiListIconTile
+import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListSectionFooter
 import ui.feice.mochi.list.MochiListSliderRow
 import ui.feice.mochi.list.MochiListStatusChip
@@ -409,16 +416,15 @@ private fun SettingsMainScreen(
     val settings = settingsState.value
     val cs = MochiTheme.colorScheme
     val ts = MochiTheme.textStyles
+    val update: ((WriterSettings) -> WriterSettings) -> Unit = { transform -> settingsState.update(transform) }
     val themeSummary = buildString {
         append(if (settings.themeStyle == ThemeStyle.Ios) "iOS" else if (settings.nothingPalette) "Nothing" else "Mochi")
         append(" · ")
         append(settings.appearance.label())
-        append(" · ")
-        append(settings.topBarEdge.label)
     }
     MochiCompactTitleScaffold(title = "设置") {
         Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LanMoLogo(Modifier.size(64.dp))
@@ -437,9 +443,68 @@ private fun SettingsMainScreen(
                 )
             }
         }
+        MochiListSection(header = "全局") {
+            MochiListRow(
+                title = "深色模式",
+                subtitle = "切换应用明暗模式",
+                leading = { MochiLucideIcon("moon", size = 22.dp, tint = cs.primary) },
+                trailing = {
+                    MochiSwitch(
+                        checked = settings.effectiveDark(isSystemInDarkTheme()),
+                        onCheckedChange = { dark ->
+                            update {
+                                it.copy(
+                                    appearance = if (dark) Appearance.Dark else Appearance.Light,
+                                    monet = false,
+                                )
+                            }
+                        },
+                    )
+                },
+            )
+            MochiListRow(
+                title = "液态玻璃",
+                subtitle = "栏、菜单和面板使用实时玻璃",
+                leading = { MochiLucideIcon("sparkles", size = 22.dp, tint = cs.primary) },
+                trailing = {
+                    MochiSwitch(
+                        checked = settings.glass,
+                        onCheckedChange = { checked -> update { it.copy(glass = checked) } },
+                    )
+                },
+            )
+            MochiListRow(
+                title = "顶栏透明模糊",
+                subtitle = settings.topBarEdge.label,
+                leading = { MochiLucideIcon("layers", size = 22.dp, tint = cs.primary) },
+                trailing = {
+                    MochiSwitch(
+                        checked = settings.topBarEdge == TopBarEdge.TransparentBlur,
+                        onCheckedChange = { checked ->
+                            update {
+                                it.copy(
+                                    topBarEdge = if (checked) TopBarEdge.TransparentBlur else TopBarEdge.Frosted,
+                                )
+                            }
+                        },
+                    )
+                },
+            )
+            MochiListRow(
+                title = "编辑器行线",
+                subtitle = "正文显示作业本式横向行线",
+                leading = { MochiLucideIcon("ruler", size = 22.dp, tint = cs.primary) },
+                trailing = {
+                    MochiSwitch(
+                        checked = settings.showDivider,
+                        onCheckedChange = { checked -> update { it.copy(showDivider = checked) } },
+                    )
+                },
+            )
+        }
         MochiListSection(header = "设置") {
             SettingsNavRow("主题设置", themeSummary, "palette") { onOpen("theme") }
-            SettingsNavRow("编辑器设置", "字号、字体、快捷栏", "sliders-horizontal") { onOpen("editor") }
+            SettingsNavRow("编辑器设置", "字号、字体、行线与快捷栏", "sliders-horizontal") { onOpen("editor") }
             SettingsNavRow("通用设置", "文稿文件夹、备份、显示", "settings") { onOpen("general") }
             SettingsNavRow("关于蓝墨", "作者与联系方式", "info") { onOpen("about") }
         }
@@ -462,12 +527,15 @@ private fun SettingsNavRow(
         subtitle = subtitle,
         onClick = onClick,
         chevron = true,
+        leadingStyle = MochiListLeadingStyle.Tile,
+        leadingSize = 40.dp,
         leading = {
-            Box(
-                Modifier.size(34.dp).clip(MochiRoundedRectangle(10.dp)).background(cs.primaryContainer),
-                contentAlignment = Alignment.Center,
+            MochiListIconTile(
+                containerColor = cs.primaryContainer,
+                contentColor = cs.onPrimaryContainer,
+                size = 40.dp,
             ) {
-                MochiLucideIcon(icon, size = 18.dp, tint = cs.onPrimaryContainer)
+                MochiLucideIcon(icon, size = 23.dp)
             }
         },
     )
@@ -521,20 +589,26 @@ private fun ThemeSettingsScreen(settingsState: SettingsState, onBack: () -> Unit
                 )
             }
         }
+        ThemePreview(settings)
         MochiListSection(header = "配色") {
-            MochiListPickerRow(
+            MochiListRow(
                 title = "颜色模式",
-                options = colorModeOptions,
-                selectedIndex = colorModeIndex,
-                onSelect = { index ->
-                    update {
-                        when (index) {
-                            1 -> it.copy(appearance = Appearance.Light, monet = false)
-                            2 -> it.copy(appearance = Appearance.Dark, monet = false)
-                            3 -> it.copy(monet = true)
-                            else -> it.copy(appearance = Appearance.System, monet = false)
-                        }
-                    }
+                subtitle = settings.appearance.label(),
+                trailing = {
+                    ModeDropdown(
+                        selectedIndex = colorModeIndex,
+                        options = colorModeOptions,
+                        onSelect = { index ->
+                            update {
+                                when (index) {
+                                    1 -> it.copy(appearance = Appearance.Light, monet = false)
+                                    2 -> it.copy(appearance = Appearance.Dark, monet = false)
+                                    3 -> it.copy(monet = true)
+                                    else -> it.copy(appearance = Appearance.System, monet = false)
+                                }
+                            }
+                        },
+                    )
                 },
             )
             if (settings.themeStyle == ThemeStyle.Mochi && !settings.nothingPalette) {
@@ -655,6 +729,69 @@ private fun ThemeSettingsScreen(settingsState: SettingsState, onBack: () -> Unit
 }
 
 @Composable
+private fun ThemePreview(settings: WriterSettings) {
+    val cs = MochiTheme.colorScheme
+    val ts = MochiTheme.textStyles
+    MochiListSection(header = "预览") {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(32.dp).clip(MochiRoundedRectangle(10.dp)).background(cs.primary))
+                Column(Modifier.weight(1f)) {
+                    Text("蓝墨", style = ts.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = cs.onSurface)
+                    Text("写作与阅读的界面预览", style = ts.footnote, color = cs.onSurfaceVariant)
+                }
+                Box(Modifier.size(24.dp).clip(MochiRoundedRectangle(8.dp)).background(cs.secondaryContainer))
+            }
+            Text("正文预览", style = ts.body, color = cs.onSurface)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.height(28.dp).weight(1f).clip(MochiCapsule).background(cs.primaryContainer))
+                Box(Modifier.height(28.dp).weight(1f).clip(MochiCapsule).background(cs.secondaryContainer))
+                Box(Modifier.height(28.dp).weight(1f).clip(MochiCapsule).background(cs.tertiaryContainer))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeDropdown(
+    selectedIndex: Int,
+    options: List<String>,
+    onSelect: (Int) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val items = remember(options) { options.map { MochiItem(it) }.toImmutableList() }
+    val cs = MochiTheme.colorScheme
+    MochiDropdown(
+        expanded = open,
+        onExpandedChange = { open = it },
+        items = items,
+        onItemClick = onSelect,
+        selectedIndex = selectedIndex,
+        buttonMinHeight = 34.dp,
+        buttonPadding = PaddingValues(start = 12.dp, end = 10.dp),
+        colors = MochiDropdownDefaults.dropdownColors(
+            buttonColor = cs.surfaceContainerHigh,
+            buttonContentColor = cs.onSurface,
+        ),
+        behavior = MochiDropdownDefaults.behavior(
+            align = MochiAlign.End,
+            liquidCover = false,
+        ),
+    ) {
+        Text(
+            options.getOrElse(selectedIndex) { "" },
+            style = MochiTheme.textStyles.body,
+            maxLines = 1,
+        )
+        Spacer(Modifier.width(6.dp))
+        MochiLucideIcon("chevrons-up-down", size = 14.dp, tint = cs.onSurfaceVariant)
+    }
+}
+
+@Composable
 private fun EditorSettingsScreen(settingsState: SettingsState, onBack: () -> Unit) {
     val settings = settingsState.value
     val update: ((WriterSettings) -> WriterSettings) -> Unit = { transform -> settingsState.update(transform) }
@@ -690,8 +827,8 @@ private fun EditorSettingsScreen(settingsState: SettingsState, onBack: () -> Uni
                 onSelect = { index -> update { it.copy(editorPadding = EditorPadding.entries[index]) } },
             )
             MochiListRow(
-                title = "显示分割线",
-                subtitle = "标题下方与分栏中间显示细分割线",
+                title = "编辑器行线",
+                subtitle = "正文显示类似数学作业本的横向行线",
                 trailing = {
                     MochiSwitch(
                         checked = settings.showDivider,
@@ -724,7 +861,7 @@ private fun EditorSettingsScreen(settingsState: SettingsState, onBack: () -> Uni
         }
         MochiListSection(
             header = "编辑器快捷栏",
-            footer = "选择编辑页底部快捷栏显示的操作，默认是常用功能；一次最多显示 10 个功能，图标大小保持不变。",
+            footer = "选择编辑页底部快捷栏显示的操作；一次最多显示 12 个功能，移动端快捷栏更宽。",
         ) {
             MochiListPickerRow(
                 title = "快捷栏预设",
@@ -742,11 +879,11 @@ private fun EditorSettingsScreen(settingsState: SettingsState, onBack: () -> Uni
                         val checked = action in selectedActions
                         MochiSwitch(
                             checked = checked,
-                            enabled = checked || selectedActions.size < 10,
+                            enabled = checked || selectedActions.size < 12,
                             onCheckedChange = { value ->
                                 update { current ->
                                     val next = if (value) {
-                                        if (current.toolbarActions.size >= 10 && action !in current.toolbarActions) {
+                                        if (current.toolbarActions.size >= 12 && action !in current.toolbarActions) {
                                             current.toolbarActions
                                         } else {
                                             (current.toolbarActions + action).distinct().sortedBy { it.ordinal }

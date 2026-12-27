@@ -188,4 +188,22 @@ class MarkdownEditTest {
         assertEquals(ab, history2.undo(ac))
         assertEquals(a, history2.undo(ab))
     }
+
+    @Test
+    fun findAndReplaceSupportsPlainTextAndRegex() {
+        assertEquals(listOf(TextRange(0, 2), TextRange(6, 8)), findMatches("蓝墨 和 蓝墨", "蓝墨", regex = false))
+        assertEquals(listOf(TextRange(0, 2), TextRange(6, 8)), findMatches("蓝墨 和 蓝墨", "蓝.", regex = true))
+        assertNull(findMatches("蓝墨", "[", regex = true))
+
+        val plain = replaceAllMatches("a-b-a", "a", "x", regex = false)!!
+        assertEquals("x-b-x", plain.text)
+        assertEquals(2, plain.replacements)
+        assertEquals(TextRange(4, 5), plain.selection)
+
+        val regex = replaceAllMatches("2025-12-27", "(\\d{4})-(\\d{2})-(\\d{2})", "$3/$2/$1", regex = true)!!
+        assertEquals("27/12/2025", regex.text)
+        assertEquals(1, regex.replacements)
+        assertEquals(TextRange(10, 10), regex.selection)
+    }
+
 }
