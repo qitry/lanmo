@@ -3,6 +3,11 @@
 
 package com.qitry.lanmo
 
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -36,6 +41,16 @@ class LanMoScreenshotTest {
     @get:Rule
     val rule = createComposeRule()
 
+    private lateinit var dispatcher: OnBackPressedDispatcher
+
+    private fun startBack() {
+        rule.runOnIdle {
+            dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 320f, 0f, BackEventCompat.EDGE_LEFT))
+            dispatcher.dispatchOnBackProgressed(BackEventCompat(320f, 320f, 0.6f, BackEventCompat.EDGE_LEFT))
+        }
+        rule.waitForIdle()
+    }
+
     private fun capture(
         name: String,
         dark: Boolean = false,
@@ -52,6 +67,7 @@ class LanMoScreenshotTest {
         configure?.invoke(fixture)
         if (manualClock) rule.mainClock.autoAdvance = false
         rule.setContent {
+            dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             LanMoApp(
                 store = fixture.store,
                 platform = FakePlatform,
@@ -307,6 +323,38 @@ class LanMoScreenshotTest {
     @Test
     fun editorEditDark() {
         capture("editor-edit-dark", dark = true, route = { "${EditorRoutePrefix}${it.pinnedId}" })
+    }
+
+    @Test
+    fun focusBackCanCancelAndKeepsHistory() {
+        capture("editor-focus-light", route = { "${EditorRoutePrefix}${it.pinnedId}" }) {
+            rule.onNodeWithContentDescription("撤销").assertIsNotEnabled()
+            rule.onNodeWithContentDescription("粗体").performClick()
+            rule.onNodeWithContentDescription("沉浸写作").performClick()
+            rule.waitForIdle()
+            rule.onNodeWithContentDescription("退出沉浸写作").assertExists()
+            startBack()
+            rule.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+            rule.onNodeWithContentDescription("退出沉浸写作").assertExists()
+        }
+        startBack()
+        rule.runOnIdle { dispatcher.onBackPressed() }
+        rule.onNodeWithContentDescription("撤销").assertIsEnabled().performClick()
+        rule.onNodeWithContentDescription("重做").assertIsEnabled()
+    }
+
+    @Test
+    fun previewBackRevealsEditorBeforeCommit() {
+        capture("editor-preview-return", route = { "${EditorRoutePrefix}${it.codeId}" }) {
+            rule.onNodeWithContentDescription("预览").performClick()
+            rule.waitForIdle()
+            startBack()
+        }
+        rule.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+        rule.onNodeWithContentDescription("编辑").assertExists()
+        startBack()
+        rule.runOnIdle { dispatcher.onBackPressed() }
+        rule.onNodeWithContentDescription("预览").assertExists()
     }
 
     @Test

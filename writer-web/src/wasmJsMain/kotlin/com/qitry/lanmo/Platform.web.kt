@@ -93,8 +93,12 @@ private fun pickMarkdownFile(onPicked: (String?, String?) -> Unit) {
 }
 
 @Composable
-internal fun LanMoBackHandler(enabled: Boolean = true, onBack: () -> Unit) {
-    // 网页端没有系统返回键
+internal fun LanMoBackHandler(
+    enabled: Boolean = true,
+    onProgress: (Float) -> Unit = {},
+    onBack: () -> Unit,
+) {
+    androidx.compose.ui.backhandler.BackHandler(enabled, onBack)
 }
 
 @Composable
@@ -202,7 +206,7 @@ private class WebWriterStore : WriterStore {
     override fun read(name: String): String? = runCatching { localStorage.getItem("lanmo.$name") }.getOrNull()
 
     override fun write(name: String, value: String) {
-        runCatching { localStorage.setItem("lanmo.$name", value) }
+        localStorage.setItem("lanmo.$name", value)
     }
 }
 

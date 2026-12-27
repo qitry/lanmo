@@ -5,6 +5,8 @@ package com.qitry.lanmo
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.qitry.lanmo.ui.lineStarts
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -191,8 +193,9 @@ class MarkdownEditTest {
 
     @Test
     fun findAndReplaceSupportsPlainTextAndRegex() {
-        assertEquals(listOf(TextRange(0, 2), TextRange(6, 8)), findMatches("蓝墨 和 蓝墨", "蓝墨", regex = false))
-        assertEquals(listOf(TextRange(0, 2), TextRange(6, 8)), findMatches("蓝墨 和 蓝墨", "蓝.", regex = true))
+        assertEquals(listOf(TextRange(0, 2), TextRange(5, 7)), findMatches("蓝墨 和 蓝墨", "蓝墨", regex = false))
+        assertEquals(listOf(TextRange(0, 2), TextRange(5, 7)), findMatches("蓝墨 和 蓝墨", "蓝.", regex = true))
+        assertEquals(listOf(TextRange(2)), findMatches("蓝墨", "$", regex = true))
         assertNull(findMatches("蓝墨", "[", regex = true))
 
         val plain = replaceAllMatches("a-b-a", "a", "x", regex = false)!!
@@ -206,4 +209,21 @@ class MarkdownEditTest {
         assertEquals(TextRange(10, 10), regex.selection)
     }
 
+    @Test
+    fun enterContinuesListsAndEndsEmptyItems() {
+        fun enter(line: String) = continueList(value(line), value("$line\n"))
+        assertEquals(value("  - [x] 完成\n  - [ ] "), enter("  - [x] 完成"))
+        assertEquals(value("9. 甲\n10. "), enter("9. 甲"))
+        assertEquals(value("+ 甲\n+ "), enter("+ 甲"))
+        assertEquals(value("前文\n"), enter("前文\n- [ ] "))
+        assertEquals(value("```md\n- 示例\n"), enter("```md\n- 示例"))
+        assertEquals(value("- 甲\n乙", 4), continueList(value("- 甲乙", 3), value("- 甲\n乙", 4)))
+    }
+
+    @Test
+    fun logicalLinesKeepEmptyAndTrailingRows() {
+        assertArrayEquals(intArrayOf(0), lineStarts(""))
+        assertArrayEquals(intArrayOf(0, 2, 3, 6), lineStarts("甲\n\n乙丙\n"))
+        assertArrayEquals(IntArray(1001) { it * 2 }, lineStarts("a\n".repeat(1000)))
+    }
 }

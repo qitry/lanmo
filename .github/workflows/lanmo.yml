@@ -43,6 +43,17 @@ jobs:
           name: lanmo-apk
           path: writer/build/outputs/apk/debug/*.apk
 
+      - name: Check Android and Mochi lint
+        run: ./gradlew --no-daemon :writer:lintDebug
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lanmo-reports
+          path: |
+            writer/build/reports/lint-results-debug.*
+            writer/build/test-results/testDebugUnitTest/*.xml
+
   desktop:
     name: Desktop (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

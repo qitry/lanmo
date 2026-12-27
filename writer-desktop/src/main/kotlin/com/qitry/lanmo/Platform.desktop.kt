@@ -89,9 +89,14 @@ internal fun rememberWriterFonts(): WriterFonts = remember {
     )
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-internal fun LanMoBackHandler(enabled: Boolean = true, onBack: () -> Unit) {
-    // 桌面端没有系统返回键
+internal fun LanMoBackHandler(
+    enabled: Boolean = true,
+    onProgress: (Float) -> Unit = {},
+    onBack: () -> Unit,
+) {
+    androidx.compose.ui.backhandler.BackHandler(enabled, onBack)
 }
 
 @Composable

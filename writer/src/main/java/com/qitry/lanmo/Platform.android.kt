@@ -13,8 +13,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -58,8 +58,22 @@ internal fun rememberWriterFonts(): WriterFonts {
 }
 
 @Composable
-internal fun LanMoBackHandler(enabled: Boolean = true, onBack: () -> Unit) {
-    BackHandler(enabled = enabled, onBack = onBack)
+internal fun LanMoBackHandler(
+    enabled: Boolean = true,
+    onProgress: (Float) -> Unit = {},
+    onBack: () -> Unit,
+) {
+    val currentProgress by rememberUpdatedState(onProgress)
+    val currentBack by rememberUpdatedState(onBack)
+    PredictiveBackHandler(enabled = enabled) { events ->
+        // 取消时 collect 被中断，只有手势提交或普通返回才真正切换状态。
+        try {
+            events.collect { currentProgress(it.progress.coerceIn(0f, 1f)) }
+            currentBack()
+        } finally {
+            currentProgress(0f)
+        }
+    }
 }
 
 @Composable

@@ -45,6 +45,21 @@ class RepositoryTest {
     }
 
     @Test
+    fun writingPreferencesUpgradeAndSurviveThemeReset() {
+        store.write(SettingsFile, """{"showDivider":false,"onboarded":true}""")
+        val state = SettingsState(store)
+        assertFalse(state.value.showDivider)
+        assertFalse(state.value.startInFocus)
+        assertTrue(state.value.splitPreview)
+        state.update {
+            it.copy(startInFocus = true, focusParagraph = false, focusKeepToolbar = true,
+                splitPreview = false, writingWidth = WritingWidth.Narrow, continueLists = true, highlightCurrentLine = true)
+        }
+        state.persist()
+        assertEquals(state.value, SettingsState(store).value.withDefaultTheme())
+    }
+
+    @Test
     fun documentsPersistAcrossReload() {
         val repo = repository()
         val created = repo.createDocument()

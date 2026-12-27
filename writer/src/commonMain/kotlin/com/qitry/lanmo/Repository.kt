@@ -239,9 +239,9 @@ internal class DocumentRepository(
         return doc
     }
 
-    fun persistDocuments() {
-        if (folder != null) return
-        runCatching { store.write(DocumentsFile, RepositoryJson.encodeToString(documentsSerializer, documents)) }
+    fun persistDocuments(): Boolean {
+        if (folder != null) return true
+        return runCatching { store.write(DocumentsFile, RepositoryJson.encodeToString(documentsSerializer, documents)) }.isSuccess
     }
 
     fun persistAll() {

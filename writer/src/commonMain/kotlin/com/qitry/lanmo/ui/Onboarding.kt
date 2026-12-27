@@ -3,78 +3,66 @@
 
 package com.qitry.lanmo.ui
 
-import com.qitry.lanmo.LanMoBackHandler
-
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.qitry.lanmo.Appearance
+import com.qitry.lanmo.ThemeStyle
 import com.qitry.lanmo.WriterSettings
 import com.qitry.lanmo.supportsFolderMode
 import com.qitry.lanmo.toPaletteStyle
-import kotlin.math.abs
 import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.anim.MochiMotionTokens
+import ui.feice.mochi.anim.mochiReduceMotion
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiPageControl
 import ui.feice.mochi.basic.MochiSegmentedControl
-import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.effect.content.MochiBlurText
+import ui.feice.mochi.effect.content.MochiRoomAxis
+import ui.feice.mochi.effect.content.MochiRoomVisibility
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiBackButton
+import ui.feice.mochi.navigation.MochiNavHost
+import ui.feice.mochi.navigation.MochiTitleBar
 import ui.feice.mochi.navigation.MochiTitleBarDefaults
+import ui.feice.mochi.navigation.rememberMochiNavigator
 import ui.feice.mochi.picker.MochiSeedPalette
-import ui.feice.mochi.shape.MochiCapsule
-import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.emphasized
 
-private enum class OnboardingPage { Welcome, Folder, Appearance, Ready }
+private enum class OnboardingPage(val title: String) {
+    Welcome("欢迎使用蓝墨"), Folder("文稿文件夹"), Appearance("外观"), Ready("准备就绪"),
+}
 
-/**
- * 首次启动的全屏引导，仿照 Mochi 示例应用的引导：顶部返回与关闭，中间分页滑动，底部页码和主按钮。
- * 客户端包含选择文件夹页，网页端跳过这一页。
- */
+private val modes = persistentListOf("跟随系统", "浅色", "深色")
+
 @Composable
 internal fun OnboardingFlow(
     settings: WriterSettings,
@@ -82,335 +70,191 @@ internal fun OnboardingFlow(
     folderName: String?,
     onPickFolder: () -> Unit,
     onFinish: () -> Unit,
+    folderMode: Boolean = supportsFolderMode,
 ) {
-    val pages = remember {
-        if (supportsFolderMode) {
-            listOf(OnboardingPage.Welcome, OnboardingPage.Folder, OnboardingPage.Appearance, OnboardingPage.Ready)
-        } else {
-            listOf(OnboardingPage.Welcome, OnboardingPage.Appearance, OnboardingPage.Ready)
+    val pages = remember(folderMode) { OnboardingPage.entries.filter { folderMode || it != OnboardingPage.Folder } }
+    val nav = rememberMochiNavigator(pages.first().name)
+    val page = OnboardingPage.valueOf(nav.current)
+    val step = pages.indexOf(page)
+    val needsFolder = page == OnboardingPage.Folder && folderName == null
+    val position = animateFloatAsState(
+        targetValue = step.toFloat(),
+        animationSpec = if (mochiReduceMotion()) snap() else MochiMotionTokens.Page,
+        label = "onboardingStep",
+    )
+
+    fun select(index: Int) {
+        if (nav.current != page.name || index == step) return
+        when {
+            index < step -> nav.popTo(index)
+            needsFolder -> onPickFolder()
+            index > pages.lastIndex -> onFinish()
+            // 拖动页码也逐步前进，不能越过文件夹授权。
+            else -> nav.push(pages[step + 1].name)
         }
     }
-    var step by rememberSaveable { mutableIntStateOf(0) }
-    LanMoBackHandler(enabled = step > 0) { step-- }
-    val pager = remember { Animatable(0f) }
-    LaunchedEffect(step) {
-        pager.animateTo(step.toFloat(), spring(dampingRatio = 0.92f, stiffness = 240f))
-    }
-    val pageCount = pages.size
+
     Column(
-        Modifier
-            .fillMaxSize()
-            .background(MochiDefaults.groupedBackground())
-            .systemBarsPadding(),
+        Modifier.fillMaxSize().background(MochiDefaults.groupedBackground()).navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(MochiTitleBarDefaults.Height)
-                .padding(horizontal = MochiButtonDefaults.BarHorizontalPadding),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(1f)) {
-                if (step > 0) {
-                    MochiBackButton(onClick = { step-- })
-                }
-            }
-            if (step < pageCount - 1) {
-                MochiBarIconButton(onClick = onFinish) {
-                    MochiLucideIcon("x", contentDescription = "跳过引导")
-                }
-            }
-        }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-            val width = constraints.maxWidth.toFloat()
-            for (index in pages.indices) {
-                val present by remember { derivedStateOf { abs(index - pager.value) < 1.01f } }
-                if (present) {
-                    key(index) {
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    val d = index - pager.value
-                                    translationX = if (d >= 0f) d * width else d * width * 0.3f
-                                    val s = if (d < 0f) 1f + d * 0.05f else 1f
-                                    scaleX = s
-                                    scaleY = s
-                                    alpha = if (d >= 0f) 1f else (1f + d).coerceIn(0f, 1f)
-                                },
-                        ) {
-                            when (pages[index]) {
-                                OnboardingPage.Welcome -> WelcomePage()
-                                OnboardingPage.Folder -> FolderPage(folderName, onPickFolder)
-                                OnboardingPage.Appearance -> AppearancePage(settings, onUpdateSettings)
-                                OnboardingPage.Ready -> ReadyPage(settings, folderName)
+        MochiNavHost(nav, Modifier.weight(1f).fillMaxWidth(), predictiveBack = true) { route ->
+            val current = OnboardingPage.valueOf(route)
+            Column(Modifier.fillMaxSize().background(MochiDefaults.groupedBackground())) {
+                MochiTitleBar(
+                    title = "",
+                    navigationIcon = {
+                        if (current != OnboardingPage.Welcome) {
+                            MochiBackButton(history = { OnboardingPage.valueOf(it).title }, onClick = { nav.pop() })
+                        }
+                    },
+                    actions = {
+                        if (current != OnboardingPage.Ready) {
+                            MochiBarIconButton(onClick = onFinish, navId = "onboarding.skip", contentKey = "x") {
+                                MochiLucideIcon("x", contentDescription = "跳过引导")
                             }
                         }
-                    }
+                    },
+                )
+                when (current) {
+                    OnboardingPage.Welcome -> WelcomePage(folderMode, page == current || nav.isTransitioning)
+                    OnboardingPage.Folder -> FolderPage(folderName, onPickFolder)
+                    OnboardingPage.Appearance -> AppearancePage(settings, onUpdateSettings)
+                    OnboardingPage.Ready -> ReadyPage(settings, folderName)
                 }
             }
         }
         MochiPageControl(
-            pageCount = pageCount,
-            position = { pager.value },
-            onPageSelect = { step = it },
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .graphicsLayer { alpha = if (step == 0) 0f else 1f },
+            pageCount = pages.size,
+            position = { position.value },
+            onPageSelect = ::select,
+            modifier = Modifier.height(44.dp),
         )
-        Spacer(Modifier.height(12.dp))
         MochiButton(
-            onClick = {
-                when {
-                    step < pageCount - 1 && pages[step] == OnboardingPage.Folder && folderName == null -> onPickFolder()
-                    step < pageCount - 1 -> step++
-                    else -> onFinish()
-                }
-            },
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 24.dp),
+            onClick = { select(step + 1) },
+            modifier = Modifier.padding(horizontal = MochiDefaults.PageHorizontalPadding, vertical = 12.dp).widthIn(min = 164.dp),
             minHeight = 54.dp,
         ) {
             MochiBlurText(
                 text = when {
-                    step == pageCount - 1 -> "开始使用"
-                    pages[step] == OnboardingPage.Folder && folderName == null -> "选择文件夹"
+                    page == OnboardingPage.Ready -> "开始使用"
+                    needsFolder -> "选择文件夹"
                     else -> "继续"
                 },
                 style = MochiTheme.textStyles.bodyLarge.emphasized(),
+                contentAlignment = Alignment.Center,
             )
         }
-        Spacer(Modifier.height(16.dp))
     }
 }
 
 @Composable
-private fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
-    val scroll = rememberScrollState()
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(scroll, flingBehavior = MochiScrollDefaults.flingBehavior())
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        content = content,
-    )
-}
-
-@Composable
-private fun CenteredPage(content: @Composable ColumnScope.() -> Unit) {
-    val scroll = rememberScrollState()
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(scroll, flingBehavior = MochiScrollDefaults.flingBehavior())
-                .heightIn(min = maxHeight)
-                .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+private fun CenteredPage(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        LazyColumn(
+            modifier = Modifier.widthIn(max = MochiTitleBarDefaults.MaxContentWidth).fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = MochiDefaults.PageHorizontalPadding, vertical = 12.dp),
             verticalArrangement = Arrangement.Center,
-            content = content,
-        )
-    }
-}
-
-@Composable
-private fun WelcomePage() {
-    val cs = MochiTheme.colorScheme
-    val ts = MochiTheme.textStyles
-    CenteredPage {
-        LanMoLogo(Modifier.size(168.dp))
-        Spacer(Modifier.height(20.dp))
-        HandwrittenHello(
-            color = cs.primary,
-            modifier = Modifier.fillMaxWidth().height(96.dp),
-        )
-        Spacer(Modifier.height(18.dp))
-        Text(
-            text = "欢迎使用蓝墨",
-            style = ts.titleLarge.emphasized(),
-            color = cs.onSurface,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = if (supportsFolderMode) {
-                "本地 Markdown 写作。\n文稿以 .md 文件保存在你选择的文件夹里。"
-            } else {
-                "浏览器里的 Markdown 写作。\n文稿保存在本机浏览器中。"
-            },
-            style = ts.bodyLarge.copy(textAlign = TextAlign.Center),
-            color = cs.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun FolderPage(folderName: String?, onPickFolder: () -> Unit) {
-    val cs = MochiTheme.colorScheme
-    val ts = MochiTheme.textStyles
-    PageColumn {
-        Spacer(Modifier.height(20.dp))
-        Box(
-            Modifier.size(88.dp).clip(MochiRoundedRectangle(24.dp)).background(cs.primaryContainer),
-            contentAlignment = Alignment.Center,
+            flingBehavior = MochiScrollDefaults.flingBehavior(),
         ) {
-            MochiLucideIcon("folder-open", size = 40.dp, tint = cs.onPrimaryContainer)
-        }
-        Spacer(Modifier.height(24.dp))
-        Text("选择文稿文件夹", style = ts.titleLarge.emphasized().copy(textAlign = TextAlign.Center), color = cs.onSurface)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "蓝墨会列出文件夹里的 .md 文件。之后新建、编辑、重命名和删除都在这个文件夹里完成。",
-            style = ts.bodyLarge.copy(textAlign = TextAlign.Center),
-            color = cs.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(28.dp))
-        MochiListSection(header = if (folderName != null) "已选择" else null) {
-            if (folderName != null) {
-                MochiListRow(
-                    title = folderName,
-                    leading = { MochiLucideIcon("folder-open") },
-                    value = "可读写",
-                )
-                MochiListRow(title = "重新选择文件夹", onClick = onPickFolder, chevron = true)
-            } else {
-                MochiListRow(
-                    title = "选择文件夹",
-                    onClick = onPickFolder,
-                    chevron = true,
-                    leading = { MochiLucideIcon("folder-open") },
-                )
+            item {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { content() }
             }
         }
+    }
+}
+
+@Composable
+private fun PageHeading(title: String, detail: String? = null) {
+    val colors = MochiTheme.colorScheme
+    val styles = MochiTheme.textStyles
+    Text(title, style = styles.titleLarge.emphasized().copy(textAlign = TextAlign.Center), color = colors.onSurface)
+    if (detail != null) {
         Text(
-            text = "文件夹里还没有文稿时，进入后点右上角的新建按钮。",
-            style = ts.footnote.copy(textAlign = TextAlign.Center),
-            color = cs.onSurfaceVariant,
-            modifier = Modifier.padding(top = 10.dp),
+            detail,
+            style = styles.body.copy(textAlign = TextAlign.Center),
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp).padding(top = 10.dp),
         )
     }
 }
 
 @Composable
-private fun AppearancePage(
-    settings: WriterSettings,
-    onUpdate: ((WriterSettings) -> WriterSettings) -> Unit,
-) {
-    val cs = MochiTheme.colorScheme
-    val ts = MochiTheme.textStyles
-    val modes = remember { persistentListOf("跟随系统", "浅色", "深色") }
-    PageColumn {
-        Spacer(Modifier.height(12.dp))
-        Text("外观", style = ts.largeTitle, color = cs.onSurface)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "选择明暗和主题色，之后可以在设置里修改。",
-            style = ts.bodyLarge.copy(textAlign = TextAlign.Center),
-            color = cs.onSurfaceVariant,
+private fun WelcomePage(folderMode: Boolean, visible: Boolean) {
+    CenteredPage {
+        LanMoLogo(Modifier.size(128.dp))
+        if (visible && !mochiReduceMotion()) {
+            Spacer(Modifier.height(20.dp))
+            HandwrittenHello(color = MochiTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth().height(88.dp))
+        }
+        Spacer(Modifier.height(MochiDefaults.SectionSpacing))
+        PageHeading(
+            OnboardingPage.Welcome.title,
+            if (folderMode) "文稿以 .md 文件保存在你选择的文件夹里。" else "文稿保存在本机浏览器中。",
         )
-        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun FolderPage(folderName: String?, onPickFolder: () -> Unit, gate: Boolean = false) {
+    CenteredPage {
+        MochiLucideIcon("folder-open", size = 64.dp, tint = MochiTheme.colorScheme.primary)
+        Spacer(Modifier.height(MochiDefaults.SectionSpacing))
+        PageHeading("选择文稿文件夹", "编辑、重命名和删除会直接更改文件夹里的 .md 文件。")
+        MochiRoomVisibility(visible = folderName != null, axis = MochiRoomAxis.Vertical) {
+            MochiListSection(modifier = Modifier.padding(top = MochiDefaults.SectionSpacing), animateHeight = false) {
+                MochiListRow(title = "当前文件夹", value = folderName, chevron = true, onClick = onPickFolder)
+            }
+        }
+        if (gate) {
+            Spacer(Modifier.height(MochiDefaults.SectionSpacing))
+            MochiButton(onClick = onPickFolder) { Text("选择文件夹") }
+        }
+    }
+}
+
+@Composable
+private fun AppearancePage(settings: WriterSettings, onUpdate: ((WriterSettings) -> WriterSettings) -> Unit) {
+    CenteredPage {
+        PageHeading(OnboardingPage.Appearance.title)
+        Spacer(Modifier.height(MochiDefaults.SectionSpacing))
         MochiSegmentedControl(
             selectedIndex = settings.appearance.ordinal,
-            onSelect = { index ->
-                onUpdate { it.copy(appearance = Appearance.entries[index], monet = false) }
-            },
+            onSelect = { index -> onUpdate { it.copy(appearance = Appearance.entries[index]) } },
             items = modes,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(20.dp))
-        MochiListSection(header = "主题色", footer = "选择色块会关闭壁纸取色，使用静态配色。") {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        if (settings.themeStyle == ThemeStyle.Mochi && !settings.nothingPalette) {
+            Spacer(Modifier.height(MochiDefaults.SectionSpacing))
+            MochiListSection(header = "主题色") {
                 MochiSeedPalette(
                     selected = if (settings.monet) null else settings.keyColor,
-                    onSelect = { color ->
-                        onUpdate { it.copy(keyColorArgb = color.toArgb(), monet = false) }
-                    },
+                    onSelect = { color -> onUpdate { it.copy(keyColorArgb = color.toArgb(), monet = false) } },
+                    modifier = Modifier.padding(16.dp),
                     style = settings.palette.toPaletteStyle(),
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
     }
 }
 
 @Composable
 private fun ReadyPage(settings: WriterSettings, folderName: String?) {
-    val cs = MochiTheme.colorScheme
-    val ts = MochiTheme.textStyles
     CenteredPage {
-        Box(
-            Modifier.size(96.dp).clip(MochiCapsule).background(cs.primary),
-            contentAlignment = Alignment.Center,
-        ) {
-            MochiLucideIcon("check", size = 48.dp, tint = cs.onPrimary)
+        MochiLucideIcon("circle-check", size = 64.dp, tint = MochiTheme.colorScheme.primary)
+        Spacer(Modifier.height(MochiDefaults.SectionSpacing))
+        PageHeading(OnboardingPage.Ready.title)
+        Spacer(Modifier.height(MochiDefaults.SectionSpacing))
+        MochiListSection {
+            MochiListRow(title = "存储位置", value = folderName ?: "本机浏览器")
+            MochiListRow(title = "明暗模式", value = modes[settings.appearance.ordinal])
         }
-        Spacer(Modifier.height(24.dp))
-        Text("准备就绪", style = ts.largeTitle, color = cs.onSurface)
-        Spacer(Modifier.height(10.dp))
-        val modeLabel = when (settings.appearance) {
-            Appearance.System -> "跟随系统"
-            Appearance.Light -> "浅色"
-            Appearance.Dark -> "深色"
-        }
-        Text(
-            text = "$modeLabel，${if (settings.monet) "壁纸取色" else "自选主题色"}",
-            style = ts.bodyLarge.emphasized().copy(textAlign = TextAlign.Center),
-            color = cs.primary,
-        )
-        if (folderName != null) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "文稿文件夹：$folderName",
-                style = ts.body.copy(textAlign = TextAlign.Center),
-                color = cs.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = "这些设置之后都可以在「设置」里修改。",
-            style = ts.bodyMedium.copy(textAlign = TextAlign.Center),
-            color = cs.onSurfaceVariant,
-        )
     }
 }
 
-/** 客户端还没选择文稿文件夹时的入口页。 */
 @Composable
 internal fun FolderGateScreen(onPickFolder: () -> Unit) {
-    val cs = MochiTheme.colorScheme
-    val ts = MochiTheme.textStyles
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MochiDefaults.groupedBackground())
-            .systemBarsPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                Modifier.size(96.dp).clip(MochiRoundedRectangle(26.dp)).background(cs.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                MochiLucideIcon("folder-open", size = 44.dp, tint = cs.onPrimaryContainer)
-            }
-            Spacer(Modifier.height(24.dp))
-            Text(
-                text = "选择文稿文件夹",
-                style = ts.largeTitle.copy(textAlign = TextAlign.Center),
-                color = cs.onSurface,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "蓝墨用文件夹里的 .md 文件保存文稿，新建、编辑、重命名和删除都在这个文件夹里完成。",
-                style = ts.bodyLarge.copy(textAlign = TextAlign.Center),
-                color = cs.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(28.dp))
-            MochiButton(onClick = onPickFolder, minHeight = 52.dp) {
-                Text("选择文件夹")
-            }
-        }
+    Box(Modifier.fillMaxSize().background(MochiDefaults.groupedBackground()).systemBarsPadding()) {
+        FolderPage(folderName = null, onPickFolder = onPickFolder, gate = true)
     }
 }

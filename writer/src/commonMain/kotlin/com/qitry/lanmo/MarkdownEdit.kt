@@ -120,6 +120,50 @@ private enum class LinePrefixKind { Heading, Quote, Bullet, Ordered, Task }
 
 private val HeadingPattern = Regex("^#{1,6} +")
 private val OrderedPattern = Regex("^\\d+\\. +")
+private val ListMarker = Regex("^([ \\t]*)(?:([-*+]) (\\[[ xX]\\] )?|(\\d{1,9})([.)]) )")
+
+/** 只接管行尾单次回车，不改粘贴、输入法组词、选区替换或代码围栏内的文本。 */
+internal fun continueList(before: TextFieldValue, next: TextFieldValue): TextFieldValue {
+    val at = before.selection.start
+    val text = before.text
+    if (before.composition != null || next.composition != null || !before.selection.collapsed ||
+        next.selection != TextRange(at + 1) || next.text.length != text.length + 1 ||
+        next.text[at] != '\n' || (at < text.length && text[at] != '\n') ||
+        !text.regionMatches(0, next.text, 0, at) || !text.regionMatches(at, next.text, at + 1, text.length - at)
+    ) return next
+
+    val start = text.lastIndexOf('\n', at - 1) + 1
+    val line = text.substring(start, at)
+    val match = ListMarker.find(line) ?: return next
+    var fence: String? = null
+    var offset = 0
+    while (offset < start) {
+        val end = text.indexOf('\n', offset)
+        while (offset < end && text[offset].isWhitespace()) offset++
+        val first = offset
+        offset = end + 1
+        if (text[first] != '`' && text[first] != '~') continue
+        val trimmed = text.substring(first, end)
+        val active = fence
+        if (active != null) {
+            if (trimmed.startsWith(active) && trimmed.dropWhile { it == active[0] }.isBlank()) fence = null
+        } else if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+            fence = trimmed.takeWhile { it == trimmed[0] }
+        }
+    }
+    if (fence != null) return next
+    if (line.drop(match.value.length).isBlank()) {
+        return TextFieldValue(text.removeRange(start, at), TextRange(start))
+    }
+    val (indent, bullet, task, number, separator) = match.destructured
+    val marker = when {
+        task.isNotEmpty() -> "$bullet [ ] "
+        bullet.isNotEmpty() -> "$bullet "
+        else -> "${number.toInt() + 1}$separator "
+    }
+    val insert = "\n$indent$marker"
+    return TextFieldValue(text.replaceRange(at, at, insert), TextRange(at + insert.length))
+}
 
 private fun toggleLinePrefix(text: String, start: Int, end: Int, kind: LinePrefixKind): TextFieldValue {
     val blockStart = if (start == 0) 0 else text.lastIndexOf('\n', start - 1) + 1
@@ -267,7 +311,7 @@ internal fun findMatches(text: String, pattern: String, regex: Boolean): List<Te
     if (pattern.isEmpty()) return emptyList()
     return runCatching {
         if (regex) {
-            Regex(pattern).findAll(text).map { it.range }.toList()
+            Regex(pattern).findAll(text).map { TextRange(it.range.first, it.range.last + 1) }.toList()
         } else {
             val matches = ArrayList<TextRange>()
             var from = 0
@@ -293,9 +337,9 @@ internal fun replaceAllMatches(
     return runCatching {
         if (regex) {
             val compiled = Regex(pattern)
-            val matches = compiled.findAll(text).toList()
+            val count = compiled.findAll(text).count()
             val next = compiled.replace(text, replacement)
-            SearchReplaceResult(next, TextRange(next.length), matches.size)
+            SearchReplaceResult(next, TextRange(next.length), count)
         } else {
             val matches = findMatches(text, pattern, regex = false).orEmpty()
             if (matches.isEmpty()) return SearchReplaceResult(text, TextRange(text.length), 0)

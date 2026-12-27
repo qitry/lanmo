@@ -16,11 +16,14 @@ import com.qitry.lanmo.ui.EditorScreen
 import com.qitry.lanmo.ui.FolderGateScreen
 import com.qitry.lanmo.ui.HomeScreen
 import com.qitry.lanmo.ui.OnboardingFlow
+import com.qitry.lanmo.ui.SettingsPage
+import com.qitry.lanmo.ui.SettingsScreen
 import kotlinx.coroutines.delay
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.effect.overscroll.ProvideMochiOverscroll
 import ui.feice.mochi.navigation.MochiNavHost
+import ui.feice.mochi.navigation.MochiPageTransition
 import ui.feice.mochi.navigation.rememberMochiNavigator
 import ui.feice.mochi.theme.ProvideMochiIcons
 
@@ -71,10 +74,6 @@ internal fun LanMoApp(
         onDispose { settingsState.persist() }
     }
     if (repository != null) {
-        LaunchedEffect(repository.documents) {
-            delay(350)
-            repository.persistDocuments()
-        }
         DisposableEffect(repository) {
             onDispose { repository.persistAll() }
         }
@@ -106,6 +105,7 @@ internal fun LanMoApp(
                             settings = settings,
                             onUpdateSettings = { transform -> settingsState.update(transform) },
                             folderName = folderStore?.displayName,
+                            folderMode = folderMode,
                             onPickFolder = pickFolder,
                             onFinish = {
                                 settingsState.update { it.copy(onboarded = true) }
@@ -122,21 +122,34 @@ internal fun LanMoApp(
 
                     repository != null -> {
                         val nav = rememberMochiNavigator(startRoute)
-                        MochiNavHost(nav, Modifier.fillMaxSize()) { route ->
-                            val documentId = route.removePrefix(EditorRoutePrefix)
-                                .takeIf { route.startsWith(EditorRoutePrefix) }
-                            if (documentId == null) {
+                        val openSettings: (SettingsPage) -> Unit = { page ->
+                            if (page.sourceKey == null) nav.push(page.route)
+                            else nav.push(page.route, MochiPageTransition.MochiCardLift, from = page.sourceKey)
+                        }
+                        MochiNavHost(nav, Modifier.fillMaxSize(), predictiveBack = true) { route ->
+                            val page = SettingsPage.entries.firstOrNull { it.route == route }
+                            if (page != null) {
+                                SettingsScreen(
+                                    page = page,
+                                    repository = repository,
+                                    settingsState = settingsState,
+                                    onPickFolder = pickFolder,
+                                    onBackup = ::backupAll,
+                                    onOpen = openSettings,
+                                    onBack = { nav.pop() },
+                                )
+                            } else if (route == HomeRoute) {
                                 HomeScreen(
                                     repository = repository,
                                     settingsState = settingsState,
                                     toast = toast,
-                                    onPickFolder = pickFolder,
+                                    onSettings = openSettings,
                                     onOpen = { id -> nav.push(EditorRoutePrefix + id) },
                                     onBackup = ::backupAll,
                                 )
                             } else {
                                 EditorScreen(
-                                    documentId = documentId,
+                                    documentId = route.removePrefix(EditorRoutePrefix),
                                     repository = repository,
                                     settingsState = settingsState,
                                     platform = platform,

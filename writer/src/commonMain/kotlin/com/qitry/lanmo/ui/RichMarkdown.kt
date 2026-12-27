@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -608,6 +611,9 @@ private class RenderContext(
 internal fun RichMarkdown(
     text: String,
     bodyStyle: TextStyle,
+    list: LazyListState,
+    padding: PaddingValues,
+    header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     folder: FolderStore? = null,
     platform: WriterPlatform? = null,
@@ -630,12 +636,14 @@ internal fun RichMarkdown(
     }
     val root = parsed.first
     val extracted = parsed.second
-    if (root == null) {
-        BasicText(text, style = fixedBodyStyle, modifier = modifier.fillMaxWidth())
-        return
+    val blocks = remember(root) {
+        root?.children.orEmpty().filterNot {
+            it.type == MarkdownTokenTypes.EOL ||
+                it.type == MarkdownElementTypes.LINK_DEFINITION
+        }
     }
-    val definitions = remember(extracted.source) { linkDefinitions(root, extracted.source) }
-    val context = remember(extracted.source, fixedBodyStyle, fonts, colors, folder, platform) {
+    val definitions = remember(root) { if (root == null) emptyMap() else linkDefinitions(root, extracted.source) }
+    val context = remember(extracted, fixedBodyStyle, fonts, colors, folder, platform) {
         RenderContext(
             source = extracted.source,
             math = extracted.math,
@@ -661,8 +669,18 @@ internal fun RichMarkdown(
             shadows = MochiTheme.shadows,
         ) {
             SelectionContainer {
-                Column(modifier.fillMaxWidth()) {
-                    RichBlocks(root.children, context, depth = 0)
+                LazyColumn(
+                    modifier = modifier,
+                    state = list,
+                    contentPadding = padding,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item(key = "title") { Column(Modifier.fillMaxWidth()) { header() } }
+                    if (root == null) {
+                        item { BasicText(text, style = fixedBodyStyle, modifier = Modifier.fillMaxWidth()) }
+                    } else {
+                        items(blocks, contentType = { it.type }) { node -> RichBlock(node, context, depth = 0) }
+                    }
                 }
             }
         }

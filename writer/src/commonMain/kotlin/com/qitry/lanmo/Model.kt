@@ -40,6 +40,14 @@ internal enum class EditorPadding(val label: String, val horizontalDp: Float) {
 }
 
 @Serializable
+internal enum class WritingWidth(val label: String, val maxDp: Int?) {
+    Narrow("窄幅", 560),
+    Standard("标准", 720),
+    Wide("宽幅", 920),
+    Full("铺满", null),
+}
+
+@Serializable
 internal enum class LineSpacing(val label: String, val multiplier: Float) {
     Compact("紧凑", 1.5f),
     Standard("标准", 1.7f),
@@ -140,6 +148,13 @@ internal data class WriterSettings(
     val toolbarActions: List<ToolbarAction> = DefaultToolbarActions,
     val lineSpacing: LineSpacing = LineSpacing.Standard,
     val editorPadding: EditorPadding = EditorPadding.Standard,
+    val writingWidth: WritingWidth = WritingWidth.Standard,
+    val splitPreview: Boolean = true,
+    val startInFocus: Boolean = false,
+    val focusParagraph: Boolean = true,
+    val focusKeepToolbar: Boolean = false,
+    val highlightCurrentLine: Boolean = false,
+    val continueLists: Boolean = false,
     val showDivider: Boolean = true,
     val showLineNumbers: Boolean = false,
     val showExcerpt: Boolean = true,
