@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -69,6 +70,7 @@ class LanMoScreenshotTest {
         fixture: SeededFixture = if (web) localFixture(dark) else folderFixture(dark),
         route: (SeededFixture) -> String = { HomeRoute },
         manualClock: Boolean = false,
+        verifyEditorInk: Boolean = false,
         configure: ((SeededFixture) -> Unit)? = null,
         interact: (SeededFixture) -> Unit = {},
     ) {
@@ -95,7 +97,7 @@ class LanMoScreenshotTest {
             rule.waitForIdle()
             rule.mainClock.advanceTimeBy(1500)
         }
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png", Options)
+        if (verifyEditorInk) assertEditorInk(name) else rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png", Options)
     }
 
     @Test
@@ -241,6 +243,7 @@ class LanMoScreenshotTest {
     }
 
     // 白屏时输入框仍能接收按键，必须从整页截图检查两个输入框实际画出的文字。
+    @OptIn(ExperimentalRoborazziApi::class)
     private fun assertEditorInk(name: String) {
         val path = "build/outputs/roborazzi/$name.png"
         rule.onRoot().captureRoboImage(path, RoborazziOptions(taskType = RoborazziTaskType.Record))
@@ -266,7 +269,7 @@ class LanMoScreenshotTest {
 
     @Test
     fun enableGlassThenOpenAndEditDocument() {
-        capture("glass-editor-edited") {
+        capture("glass-editor-edited", verifyEditorInk = true) {
             rule.onNodeWithContentDescription("设置").performClick()
             rule.onNodeWithText("主题设置").performClick()
             rule.onNodeWithText("液态玻璃").performScrollTo().performClick()
@@ -281,12 +284,11 @@ class LanMoScreenshotTest {
             body.performClick().performTextInput("批注")
             rule.onNode(hasSetTextAction() and hasText("批注", substring = true)).assertExists()
         }
-        assertEditorInk("glass-editor-focused")
     }
 
     @Test
     fun frostedEditorSurvivesCancelledBack() {
-        capture("frosted-editor-dark", dark = true, configure = { fixture ->
+        capture("frosted-editor-dark", dark = true, verifyEditorInk = true, configure = { fixture ->
             SettingsState(fixture.store).apply {
                 update { it.copy(glass = true, frostedGlass = true) }
                 persist()
@@ -297,7 +299,11 @@ class LanMoScreenshotTest {
             startBack()
             rule.runOnIdle { dispatcher.dispatchOnBackCancelled() }
         }
-        assertEditorInk("frosted-editor-restored")
+        startBack()
+        rule.runOnIdle { dispatcher.onBackPressed() }
+        rule.onNodeWithText("周末读书笔记").performClick()
+        rule.onNodeWithContentDescription("预览").assertExists()
+        assertEditorInk("frosted-editor-reopened")
     }
 
     @Test

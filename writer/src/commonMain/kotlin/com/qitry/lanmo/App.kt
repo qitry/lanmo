@@ -126,7 +126,13 @@ internal fun LanMoApp(
                             if (page.sourceKey == null) nav.push(page.route)
                             else nav.push(page.route, MochiPageTransition.MochiCardLift, from = page.sourceKey)
                         }
-                        MochiNavHost(nav, Modifier.fillMaxSize(), predictiveBack = true) { route ->
+                        MochiNavHost(
+                            nav,
+                            Modifier.fillMaxSize(),
+                            predictiveBack = true,
+                            // 转场期间共享顶栏从各页取样，避免窗口录制结束后整页空白。静止后浮层仍取样完整窗口。
+                            windowGlass = !settings.glass || !nav.isTransitioning,
+                        ) { route ->
                             val page = SettingsPage.entries.firstOrNull { it.route == route }
                             if (page != null) {
                                 SettingsScreen(
