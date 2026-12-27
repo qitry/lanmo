@@ -155,11 +155,12 @@ internal fun EditorScreen(
     val paperColor = MochiDefaults.groupedContainer()
     // 非玻璃模式下编辑区是白纸：顶栏按钮和快捷栏用比纸面略深（深色模式略亮）的实色，不描边
     val solidBarColor = if (colorScheme.isDark) colorScheme.surfaceContainerHigh else colorScheme.surfaceContainer
+    val defaultBarColors = MochiButtonDefaults.barColors()
     val barButtonColors = if (MochiTheme.materials.bar != null) {
-        MochiButtonDefaults.barColors()
+        defaultBarColors
     } else {
-        remember(colorScheme) {
-            MochiButtonDefaults.barColors().copy(container = solidBarColor, disabledContainer = solidBarColor)
+        remember(defaultBarColors, solidBarColor) {
+            defaultBarColors.copy(container = solidBarColor, disabledContainer = solidBarColor)
         }
     }
 
