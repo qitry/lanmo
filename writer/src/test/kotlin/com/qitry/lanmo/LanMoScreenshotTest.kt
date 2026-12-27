@@ -3,22 +3,30 @@
 
 package com.qitry.lanmo
 
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlin.math.abs
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -230,6 +238,66 @@ class LanMoScreenshotTest {
         rule.runOnIdle { dispatcher.onBackPressed() }
         rule.onNodeWithContentDescription("新建文稿").assertExists()
         rule.onNodeWithContentDescription("预览").assertDoesNotExist()
+    }
+
+    // 白屏时输入框仍能接收按键，必须从整页截图检查两个输入框实际画出的文字。
+    private fun assertEditorInk(name: String) {
+        val path = "build/outputs/roborazzi/$name.png"
+        rule.onRoot().captureRoboImage(path, RoborazziOptions(taskType = RoborazziTaskType.Record))
+        val image = checkNotNull(BitmapFactory.decodeFile(path))
+        try {
+            for (text in listOf("周末读书笔记", "置身事内")) {
+                val field = rule.onNode(hasSetTextAction() and hasText(text, substring = true))
+                val bounds = field.fetchSemanticsNode().boundsInRoot
+                val x = bounds.left.toInt()
+                val y = bounds.top.toInt()
+                val w = bounds.width.toInt()
+                val h = bounds.height.toInt()
+                val pixels = IntArray(w * h)
+                image.getPixels(pixels, 0, w, x, y, w, h)
+                val paper = Color.green(image.getPixel(0, y))
+                val ink = pixels.count { Color.alpha(it) > 200 && abs(Color.green(it) - paper) > 90 }
+                assertTrue("$name: $text 区域未绘制文字 ($ink)", ink > 400 && ink < pixels.size / 2)
+            }
+        } finally {
+            image.recycle()
+        }
+    }
+
+    @Test
+    fun enableGlassThenOpenAndEditDocument() {
+        capture("glass-editor-edited") {
+            rule.onNodeWithContentDescription("设置").performClick()
+            rule.onNodeWithText("主题设置").performClick()
+            rule.onNodeWithText("液态玻璃").performScrollTo().performClick()
+            rule.onNodeWithText("启用").performClick()
+            rule.onNodeWithText("玻璃效果").assertExists()
+            rule.runOnIdle { dispatcher.onBackPressed() }
+            rule.onNodeWithContentDescription("文稿").performClick()
+            rule.onNodeWithText("周末读书笔记").performClick()
+            rule.onNodeWithContentDescription("预览").assertExists()
+            assertEditorInk("glass-editor-open")
+            val body = rule.onNode(hasSetTextAction() and hasText("置身事内", substring = true))
+            body.performClick().performTextInput("批注")
+            rule.onNode(hasSetTextAction() and hasText("批注", substring = true)).assertExists()
+        }
+        assertEditorInk("glass-editor-focused")
+    }
+
+    @Test
+    fun frostedEditorSurvivesCancelledBack() {
+        capture("frosted-editor-dark", dark = true, configure = { fixture ->
+            SettingsState(fixture.store).apply {
+                update { it.copy(glass = true, frostedGlass = true) }
+                persist()
+            }
+        }) {
+            rule.onNodeWithText("周末读书笔记").performClick()
+            rule.onNodeWithContentDescription("预览").assertExists()
+            startBack()
+            rule.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+        }
+        assertEditorInk("frosted-editor-restored")
     }
 
     @Test
