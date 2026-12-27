@@ -83,7 +83,9 @@ import ui.feice.mochi.basic.MochiCheckbox
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.ColorSchemeMode
+import ui.feice.mochi.theme.LocalMochiControlPalette
 import ui.feice.mochi.theme.MochiColorScheme
+import ui.feice.mochi.theme.MochiHostTheme
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.ThemeController
 
@@ -646,9 +648,22 @@ internal fun RichMarkdown(
             onCopyCode = onCopyCode,
         )
     }
-    SelectionContainer {
-        Column(modifier.fillMaxWidth()) {
-            RichBlocks(root.children, context, depth = 0)
+    // 固定使用蓝墨默认色板，并把 Mochi 控件（复选框、复制按钮、Mermaid 图表）一并隔离在固定色板里，
+    // 避免 iOS / Nothing 的配色和控件调色板渗入 Markdown 正文。
+    CompositionLocalProvider(LocalMochiControlPalette provides null) {
+        MochiHostTheme(
+            colors = colors,
+            textStyles = MochiTheme.textStyles,
+            shapes = MochiTheme.shapes,
+            motionScheme = MochiTheme.motionScheme,
+            materials = MochiTheme.materials,
+            shadows = MochiTheme.shadows,
+        ) {
+            SelectionContainer {
+                Column(modifier.fillMaxWidth()) {
+                    RichBlocks(root.children, context, depth = 0)
+                }
+            }
         }
     }
 }

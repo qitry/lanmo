@@ -244,6 +244,55 @@ class LanMoScreenshotTest {
     }
 
     @Test
+    fun editorRichPreviewNothingLight() {
+        capture(
+            "editor-rich-preview-nothing-light",
+            route = { "${EditorRoutePrefix}${it.richId}" },
+            configure = { fixture ->
+                SettingsState(fixture.store).apply {
+                    update { it.copy(appearance = Appearance.Light, nothingPalette = true, onboarded = true) }
+                    persist()
+                }
+            },
+        ) {
+            rule.onNodeWithContentDescription("预览").performClick()
+        }
+    }
+
+    @Test
+    fun editorRichPreviewIosLight() {
+        capture(
+            "editor-rich-preview-ios-light",
+            route = { "${EditorRoutePrefix}${it.richId}" },
+            configure = { fixture ->
+                SettingsState(fixture.store).apply {
+                    update { it.copy(appearance = Appearance.Light, themeStyle = ThemeStyle.Ios, onboarded = true) }
+                    persist()
+                }
+            },
+        ) {
+            rule.onNodeWithContentDescription("预览").performClick()
+        }
+    }
+
+    @Test
+    fun editorRichPreviewNothingDark() {
+        capture(
+            "editor-rich-preview-nothing-dark",
+            dark = true,
+            route = { "${EditorRoutePrefix}${it.richId}" },
+            configure = { fixture ->
+                SettingsState(fixture.store).apply {
+                    update { it.copy(appearance = Appearance.Dark, nothingPalette = true, onboarded = true) }
+                    persist()
+                }
+            },
+        ) {
+            rule.onNodeWithContentDescription("预览").performClick()
+        }
+    }
+
+    @Test
     fun settingsDark() {
         capture("settings-dark", dark = true) {
             rule.onNodeWithContentDescription("设置").performClick()
