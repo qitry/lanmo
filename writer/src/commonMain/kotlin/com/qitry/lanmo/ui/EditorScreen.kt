@@ -4,7 +4,6 @@
 package com.qitry.lanmo.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,8 +29,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -50,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -107,6 +103,7 @@ import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.basic.MochiToastState
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.effect.content.mochiBlurReveal
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import ui.feice.mochi.effect.glass.MochiGlassSurface
 import ui.feice.mochi.effect.glass.mochiBackdropSource
@@ -622,17 +619,10 @@ private fun QuickBar(
     if (shown.isEmpty()) return
     val cs = MochiTheme.colorScheme
     val glass = MochiTheme.materials.bar
-    val selectedBg = cs.secondaryContainer
-    val selectedFg = cs.onSecondaryContainer
-    val borderColor = cs.outlineVariant.copy(alpha = 0.28f)
-    val shape = MochiCapsule
+    val selectedBg = MochiDefaults.selectedIndicator()
+    val selectedFg = MochiDefaults.selectedContent(glass != null)
     val cell = 30.dp
     val selected = selectedIndex.coerceIn(0, shown.lastIndex)
-    val container = Modifier
-        .shadow(4.dp, shape, clip = false)
-        .clip(shape)
-        .border(0.5.dp, borderColor, shape)
-        .then(if (glass == null) Modifier.background(cs.surfaceContainerHigh) else Modifier)
     val content: @Composable () -> Unit = {
         Row(
             Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
@@ -646,7 +636,7 @@ private fun QuickBar(
                     style = MochiButtonStyle.Text,
                     size = cell,
                     modifier = Modifier.then(
-                        if (isSelected) Modifier.background(selectedBg, CircleShape) else Modifier,
+                        if (isSelected) Modifier.background(selectedBg, MochiCapsule) else Modifier,
                     ),
                 ) {
                     MochiLucideIcon(
@@ -659,20 +649,13 @@ private fun QuickBar(
             }
         }
     }
-    Box(modifier, contentAlignment = Alignment.Center) {
-        if (glass != null) {
-            Box(container) {
-                MochiGlassSurface(
-                    material = glass,
-                    cornerRadius = null,
-                    contentAlignment = Alignment.Center,
-                ) {
-                    content()
-                }
-            }
-        } else {
-            Box(container) { content() }
-        }
+    MochiGlassSurface(
+        modifier = modifier,
+        material = glass,
+        cornerRadius = null,
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
     }
 }
 
@@ -690,33 +673,32 @@ private fun SaveStatusPill(statusLabel: String, saving: Boolean, saveFailed: Boo
             visible = false
         }
     }
-    val alpha by animateFloatAsState(if (visible) 1f else 0f, label = "saveStatus")
-    if (alpha > 0.01f) {
-        Box(Modifier.graphicsLayer { this.alpha = alpha }) {
-            StatusPill(statusLabel)
-        }
+    MochiBlurVisibility(visible = visible) {
+        StatusPill(statusLabel)
     }
 }
 
 @Composable
 private fun StatusPill(statusLabel: String) {
     val colorScheme = MochiTheme.colorScheme
-    Row(
-        Modifier
-            .padding(top = 4.dp)
-            .clip(RoundedCornerShape(50))
-            .background(colorScheme.surfaceContainerHigh)
-            .border(0.5.dp, colorScheme.outlineVariant.copy(alpha = 0.3f), RoundedCornerShape(50))
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    MochiGlassSurface(
+        modifier = Modifier.padding(top = 4.dp),
+        material = MochiTheme.materials.bar,
+        cornerRadius = null,
+        contentAlignment = Alignment.Center,
     ) {
-        MochiLucideIcon("circle-check", size = 12.dp, tint = colorScheme.onSurfaceVariant)
-        Text(
-            text = statusLabel,
-            style = MochiTheme.textStyles.footnote,
-            color = colorScheme.onSurfaceVariant,
-        )
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            MochiLucideIcon("circle-check", size = 12.dp, tint = colorScheme.onSurfaceVariant)
+            Text(
+                text = statusLabel,
+                style = MochiTheme.textStyles.footnote,
+                color = colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

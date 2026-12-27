@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
@@ -82,6 +81,7 @@ import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiCheckbox
 import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.ColorSchemeMode
 import ui.feice.mochi.theme.MochiColorScheme
 import ui.feice.mochi.theme.MochiTheme
@@ -796,15 +796,34 @@ private fun InlineSegmentsView(
         BasicText(text = annotated, style = style, modifier = modifier)
         return
     }
+    val parts = remember(segments) { buildFlowParts(segments) }
     FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.Start,
         verticalArrangement = Arrangement.Center,
     ) {
-        segments.forEach { segment ->
-            when (segment) {
-                is InlineSegment.Text -> BasicText(text = segment.text, style = style)
-                is InlineSegment.Code -> InlineCodeView(segment.text, ctx, style)
+        parts.forEach { part ->
+            when (val segment = part.segment) {
+                is InlineSegment.Text -> {
+                    val annotated = remember(segment.text, part.suffix) {
+                        buildAnnotatedString {
+                            append(segment.text)
+                            append(part.suffix)
+                        }
+                    }
+                    BasicText(text = annotated, style = style)
+                }
+                is InlineSegment.Code -> {
+                    val content: @Composable () -> Unit = { InlineCodeView(segment.text, ctx, style) }
+                    if (part.suffix.isEmpty()) {
+                        content()
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            content()
+                            BasicText(part.suffix, style = style)
+                        }
+                    }
+                }
                 is InlineSegment.Image -> MarkdownImage(
                     url = segment.url,
                     alt = segment.alt,
@@ -812,16 +831,53 @@ private fun InlineSegmentsView(
                     modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp).width(180.dp),
                     compact = true,
                 )
-                is InlineSegment.Math -> MathFormula(
-                    tex = segment.item.tex,
-                    display = false,
-                    color = colors.onSurface,
-                    baseStyle = style,
-                    modifier = Modifier.padding(horizontal = 2.dp),
-                )
+                is InlineSegment.Math -> {
+                    val content: @Composable () -> Unit = {
+                        MathFormula(
+                            tex = segment.item.tex,
+                            display = false,
+                            color = colors.onSurface,
+                            baseStyle = style,
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                        )
+                    }
+                    if (part.suffix.isEmpty()) {
+                        content()
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            content()
+                            BasicText(part.suffix, style = style)
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+private const val CLOSING_PUNCTUATION = "，。、；：！？）》」』】”’…,.;:!?)]}"
+
+private data class FlowPart(val segment: InlineSegment, val suffix: String = "")
+
+/** 把紧跟行内代码或公式的收尾标点并进同一项，避免标点单独折到下一行行首。 */
+private fun buildFlowParts(segments: List<InlineSegment>): List<FlowPart> {
+    val parts = ArrayList<FlowPart>()
+    for (segment in segments) {
+        if (segment is InlineSegment.Text) {
+            val text = segment.text.text
+            var cut = 0
+            while (cut < text.length && text[cut] in CLOSING_PUNCTUATION) cut++
+            if (cut > 0 && parts.isNotEmpty() && parts.last().segment !is InlineSegment.Image) {
+                val last = parts.removeAt(parts.lastIndex)
+                parts.add(last.copy(suffix = last.suffix + text.substring(0, cut)))
+                val rest = text.substring(cut)
+                if (rest.isNotEmpty()) parts.add(FlowPart(InlineSegment.Text(AnnotatedString(rest))))
+                continue
+            }
+        }
+        parts.add(FlowPart(segment))
+    }
+    return parts
 }
 
 @Composable
@@ -832,7 +888,7 @@ private fun QuoteView(node: ASTNode, ctx: RenderContext, depth: Int) {
             Modifier
                 .width(3.dp)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(2.dp))
+                .clip(MochiRoundedRectangle(2.dp))
                 .background(colors.primary.copy(alpha = 0.45f)),
         )
         Column(
@@ -915,7 +971,7 @@ private fun TableView(node: ASTNode, ctx: RenderContext) {
             Column(
                 Modifier
                     .width(tableWidth)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(MochiRoundedRectangle(12.dp))
                     .background(colors.surfaceContainerLow),
             ) {
                 rows.forEachIndexed { rowIndex, row ->
@@ -966,7 +1022,7 @@ private fun CodeBlockView(code: String, language: String?, ctx: RenderContext) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(MochiRoundedRectangle(14.dp))
             .background(colors.surfaceContainerHigh),
     ) {
         Row(
@@ -1069,7 +1125,7 @@ private fun InlineCodeView(text: String, ctx: RenderContext, style: TextStyle) {
     Box(
         Modifier
             .padding(horizontal = 1.dp)
-            .clip(RoundedCornerShape(5.dp))
+            .clip(MochiRoundedRectangle(5.dp))
             .background(ctx.colors.surfaceContainerHigh)
             .padding(horizontal = 4.dp, vertical = 1.dp),
     ) {
@@ -1111,7 +1167,7 @@ private fun MarkdownImage(
     if (bitmap == null) {
         Column(
             modifier
-                .clip(RoundedCornerShape(14.dp))
+                .clip(MochiRoundedRectangle(14.dp))
                 .background(colors.surfaceContainer)
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1140,7 +1196,7 @@ private fun MarkdownImage(
             contentDescription = alt,
             modifier = modifier
                 .heightIn(max = 120.dp)
-                .clip(RoundedCornerShape(10.dp)),
+                .clip(MochiRoundedRectangle(10.dp)),
             contentScale = ContentScale.Fit,
         )
     } else {
@@ -1159,7 +1215,7 @@ private fun MarkdownImage(
                 modifier = Modifier
                     .width(width)
                     .height(height)
-                    .clip(RoundedCornerShape(14.dp)),
+                    .clip(MochiRoundedRectangle(14.dp)),
                 contentScale = ContentScale.Crop,
             )
         }

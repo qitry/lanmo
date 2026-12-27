@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +63,7 @@ import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiTitleBarDefaults
 import ui.feice.mochi.picker.MochiSeedPalette
+import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
@@ -338,7 +338,7 @@ private fun ReadyPage(settings: WriterSettings, folderName: String?) {
     val ts = MochiTheme.textStyles
     CenteredPage {
         Box(
-            Modifier.size(96.dp).clip(CircleShape).background(cs.primary),
+            Modifier.size(96.dp).clip(MochiCapsule).background(cs.primary),
             contentAlignment = Alignment.Center,
         ) {
             MochiLucideIcon("check", size = 48.dp, tint = cs.onPrimary)

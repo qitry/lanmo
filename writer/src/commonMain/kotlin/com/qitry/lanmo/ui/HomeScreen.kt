@@ -161,15 +161,20 @@ private fun LibraryTab(
     var query by rememberSaveable { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<Document?>(null) }
 
-    val filtered = remember(documents, query) {
-        val keyword = query.trim()
-        val sorted = documents.sortedWith(
+    val sortedDocuments = remember(documents) {
+        documents.sortedWith(
             compareByDescending<Document> { it.pinned }.thenByDescending { it.updatedAt },
         )
+    }
+    val filtered = remember(sortedDocuments, query) {
+        val keyword = query.trim()
         if (keyword.isEmpty()) {
-            sorted
+            sortedDocuments
         } else {
-            sorted.filter { it.title.contains(keyword, ignoreCase = true) || it.body.contains(keyword, ignoreCase = true) }
+            sortedDocuments.filter { document ->
+                document.title.contains(keyword, ignoreCase = true) ||
+                    document.body.contains(keyword, ignoreCase = true)
+            }
         }
     }
 

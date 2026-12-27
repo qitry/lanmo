@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -52,6 +51,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 internal enum class MermaidKind { Flow, Sequence, Pie, Fallback }
 
@@ -111,7 +111,7 @@ internal fun MermaidDiagram(code: String, modifier: Modifier = Modifier) {
 private fun MermaidFallback(code: String, modifier: Modifier = Modifier) {
     val cs = MochiTheme.colorScheme
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(cs.surfaceContainer).padding(14.dp),
+        modifier.fillMaxWidth().clip(MochiRoundedRectangle(14.dp)).background(cs.surfaceContainer).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         BasicText(
@@ -663,12 +663,14 @@ private class SeqLayout(
 private fun PieChartView(chart: PieChart, modifier: Modifier = Modifier) {
     val cs = MochiTheme.colorScheme
     val fonts = LocalWriterFonts.current
-    val palette = listOf(cs.primary, cs.tertiary, cs.secondary, cs.error, cs.primary.copy(alpha = 0.65f), cs.tertiary.copy(alpha = 0.65f))
-    val total = chart.slices.sumOf { it.value.toDouble() }.coerceAtLeast(0.0001)
+    val palette = remember(cs) {
+        listOf(cs.primary, cs.tertiary, cs.secondary, cs.error, cs.primary.copy(alpha = 0.65f), cs.tertiary.copy(alpha = 0.65f))
+    }
+    val total = remember(chart) { chart.slices.sumOf { it.value.toDouble() }.coerceAtLeast(0.0001) }
     Column(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (!chart.title.isNullOrBlank()) {
+        chart.title?.takeIf { it.isNotBlank() }?.let { title ->
             BasicText(
-                chart.title!!,
+                title,
                 style = TextStyle(
                     fontFamily = fonts.harmony,
                     fontSize = 14.sp,
@@ -697,7 +699,7 @@ private fun PieChartView(chart: PieChart, modifier: Modifier = Modifier) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 chart.slices.forEachIndexed { index, slice ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(palette[index % palette.size]))
+                        Box(Modifier.size(10.dp).clip(MochiRoundedRectangle(3.dp)).background(palette[index % palette.size]))
                         BasicText(
                             "${slice.label}  ${((slice.value / total) * 100).toInt()}%",
                             style = TextStyle(fontFamily = fonts.harmony, fontSize = 12.sp, color = cs.onSurface),
